@@ -14,6 +14,18 @@ class SettingsStore(context: Context) {
     private val _theme = MutableStateFlow(readTheme())
     val theme: StateFlow<AppTheme> = _theme.asStateFlow()
 
+    /**
+     * Tema impuesto por el rol (Noche para comensales, #124), o null si la persona elige el suyo.
+     * No se guarda: depende de quién tenga la sesión abierta. El tema elegido sigue guardado
+     * y vuelve si el rol cambia (por ejemplo, si un Admin le hace Barman).
+     */
+    private val _roleTheme = MutableStateFlow<AppTheme?>(null)
+    val roleTheme: StateFlow<AppTheme?> = _roleTheme.asStateFlow()
+
+    fun setRoleTheme(theme: AppTheme?) {
+        _roleTheme.value = theme
+    }
+
     private val _guestMode = MutableStateFlow(prefs.getBoolean(KEY_GUEST, false))
     val guestMode: StateFlow<Boolean> = _guestMode.asStateFlow()
 
@@ -29,7 +41,7 @@ class SettingsStore(context: Context) {
 
     private fun readTheme(): AppTheme {
         val name = prefs.getString(KEY_THEME, null)
-        return AppTheme.entries.firstOrNull { it.name == name } ?: AppTheme.DELUXE
+        return AppTheme.entries.firstOrNull { it.name == name && it != AppTheme.NOCHE } ?: AppTheme.DELUXE
     }
 
     private companion object {

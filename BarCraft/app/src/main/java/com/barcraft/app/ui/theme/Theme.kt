@@ -10,7 +10,10 @@ import androidx.compose.ui.unit.dp
 import com.barcraft.app.R
 import com.barcraft.app.utils.Txt
 
-/** Temas visuales que el usuario puede elegir en Perfil. */
+/**
+ * Temas visuales que el usuario puede elegir en Perfil.
+ * [NOCHE] no se elige: es el tema fijo de los comensales (#124) y no sale en el selector.
+ */
 enum class AppTheme(@StringRes val labelRes: Int, @StringRes val descriptionRes: Int, val emoji: String, val isLight: Boolean) {
     DELUXE(R.string.theme_deluxe, R.string.theme_deluxe_desc, "🥃", false),
     CHAMPAN(R.string.theme_champan, R.string.theme_champan_desc, "🍾", true),
@@ -29,7 +32,8 @@ enum class AppTheme(@StringRes val labelRes: Int, @StringRes val descriptionRes:
     NEGRONI(R.string.theme_negroni, R.string.theme_negroni_desc, "🍊", false),
     SPRITZ(R.string.theme_spritz, R.string.theme_spritz_desc, "🥂", true),
     ESPRESSO(R.string.theme_espresso, R.string.theme_espresso_desc, "☕", false),
-    CREMA(R.string.theme_crema, R.string.theme_crema_desc, "🥛", true);
+    CREMA(R.string.theme_crema, R.string.theme_crema_desc, "🥛", true),
+    NOCHE(R.string.theme_noche, R.string.theme_noche_desc, "🪩", false);
 
     /** Nombre visible (sale de strings.xml). */
     val label: String get() = Txt.get(labelRes)
@@ -55,6 +59,7 @@ enum class AppTheme(@StringRes val labelRes: Int, @StringRes val descriptionRes:
             SPRITZ -> SpritzScheme
             ESPRESSO -> EspressoScheme
             CREMA -> CremaScheme
+            NOCHE -> NocheScheme
         }
 }
 
@@ -73,7 +78,8 @@ enum class ThemePair(val dark: AppTheme, val light: AppTheme) {
     operator fun contains(theme: AppTheme): Boolean = theme == dark || theme == light
 
     companion object {
-        fun of(theme: AppTheme): ThemePair = entries.first { theme in it }
+        /** Ficha del tema; NOCHE no tiene ficha propia y se muestra como Medianoche. */
+        fun of(theme: AppTheme): ThemePair = entries.firstOrNull { theme in it } ?: MEDIANOCHE
     }
 }
 

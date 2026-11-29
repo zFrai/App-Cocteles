@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.barcraft.app.AppContainer
 import com.barcraft.app.model.Role
 import com.barcraft.app.model.UserProfile
+import com.barcraft.app.ui.theme.AppTheme
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -43,6 +44,17 @@ data class AppSession(
 }
 
 val LocalAppSession = compositionLocalOf { AppSession() }
+
+/**
+ * Tema que impone el rol (#124): los comensales, con cuenta o sin ella (invitado), usan siempre Noche.
+ * null = la persona usa el tema que eligió en Perfil (Barman, Admin, pantallas de inicio de sesión
+ * y el modo local sin Firebase, donde no hay roles).
+ */
+fun roleThemeFor(state: SessionState): AppTheme? = when (state) {
+    is SessionState.SignedIn -> if (state.profile.role == Role.CLIENTE) AppTheme.NOCHE else null
+    is SessionState.Local -> if (state.firebaseEnabled) AppTheme.NOCHE else null
+    SessionState.Loading, SessionState.SignedOut, is SessionState.Banned -> null
+}
 
 class SessionViewModel(private val container: AppContainer) : ViewModel() {
 
@@ -99,6 +111,8 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
         }
 
     fun continueAsGuest() = container.settings.setGuestMode(true)
+
+    fun setRoleTheme(theme: AppTheme?) = container.settings.setRoleTheme(theme)
 
     /** Sale del modo invitado para ir a la pantalla de inicio de sesión. */
     fun goToLogin() = container.settings.setGuestMode(false)
