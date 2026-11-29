@@ -76,7 +76,6 @@ import com.barcraft.app.ui.components.CocktailImage
 import com.barcraft.app.ui.components.DifficultyDots
 import com.barcraft.app.ui.components.EmptyState
 import com.barcraft.app.ui.components.LoadingBox
-import com.barcraft.app.ui.components.StarRating
 import com.barcraft.app.model.RecipeVisibility
 import com.barcraft.app.ui.navigation.LocalAppSession
 import com.barcraft.app.utils.appContainer
@@ -278,18 +277,6 @@ private fun CocktailCard(
                     color = MaterialTheme.colorScheme.primary
                 )
                 Spacer(Modifier.height(6.dp))
-                if (c.ratingCount > 0) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        StarRating(c.averageRating, starSize = 14.dp)
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            stringResource(R.string.cocktail_rating_summary, c.averageRating, c.ratingCount),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(Modifier.height(4.dp))
-                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     DifficultyDots(c.difficulty)
                     Spacer(Modifier.width(10.dp))

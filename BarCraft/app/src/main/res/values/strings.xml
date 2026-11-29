@@ -270,7 +270,6 @@
     <!-- Tarjeta de cóctel -->
     <string name="cocktail_tag_smoke">Humo</string>
     <string name="cocktail_tag_garnish">Garnish</string>
-    <string name="cocktail_rating_summary">%1$.1f (%2$d)</string>
     <string name="cocktail_time_and_ingredients">" %1$d min · %2$d ingr."</string>
     <string name="cocktail_favorite">Favorito</string>
     <string name="action_collapse">Contraer</string>
@@ -344,7 +343,7 @@
     <string name="detail_no_ingredients">Sin ingredientes registrados.</string>
     <string name="detail_garnish">Garnish</string>
     <string name="detail_no_steps">Aún no hay pasos. Pulsa editar para añadir el procedimiento.</string>
-    <string name="detail_no_ratings">Aún sin valoraciones. ¡Sé el primero!</string>
+    <string name="detail_no_ratings">Aún nadie ha valorado esta receta en Comunidad.</string>
     <string name="detail_delete_title">¿Eliminar este cóctel?</string>
     <string name="detail_delete_message">Esta acción no se puede deshacer.</string>
     <string name="detail_delete_rating_title">¿Borrar valoración?</string>
@@ -365,7 +364,6 @@
     <string name="detail_delete_rating">Borrar valoración</string>
     <!-- Diálogo de valoración -->
     <string name="rating_add_title">Añadir valoración</string>
-    <string name="rating_voter_name">Nombre del votante</string>
     <string name="rating_stars_of">%1$d de %2$d estrellas</string>
     <string name="rating_comment">Comentario (opcional)</string>
 
@@ -728,4 +726,18 @@
     <string name="load_problem_rules_message">Las reglas publicadas no coinciden con la app. Copia firestore.rules del proyecto, pégalo en Firestore Database &gt; Reglas y pulsa Publicar.</string>
     <string name="load_problem_other_title">No se ha podido cargar</string>
     <string name="load_problem_other_message">Revisa la conexión y vuelve a abrir esta pestaña. En Logcat (filtro BarCraft) está el error completo.</string>
+
+    <!-- Valoraciones de Comunidad (#120) -->
+    <string name="detail_ratings_need_account">Las valoraciones llegan desde Comunidad. Inicia sesión y comparte la receta para recibirlas.</string>
+    <string name="detail_ratings_share_first">Comparte la receta como Seguidores o Pública para que la valoren. Solo tú verás quién la valoró y qué comentó.</string>
+    <string name="detail_ratings_only_you">Solo tú ves estas valoraciones. Los demás solo ven la media.</string>
+    <string name="rating_yours">Tu valoración</string>
+    <string name="rating_private_note">Solo %1$s verá tu valoración y tu comentario. Los demás ven la media.</string>
+    <string name="rating_sign_in">Inicia sesión para valorar esta receta.</string>
+    <string name="rating_none_yet">Aún sin valoraciones.</string>
+    <string name="rating_once_note">Solo puedes valorar una vez y no se puede editar.</string>
+    <string name="msg_rating_sent">Valoración enviada</string>
+    <string name="msg_rating_already">Ya habías valorado esta receta</string>
+    <string name="msg_rating_failed">No se pudo enviar la valoración</string>
+    <string name="msg_rating_delete_failed">No se pudo borrar la valoración</string>
 </resources>

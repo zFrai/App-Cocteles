@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Reglas de seguridad de BarCraft (v3.2).
+// Reglas de seguridad de BarCraft (v3.3).
 // Pégalas en Firebase Console > Firestore Database > Reglas > Publicar.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -118,6 +118,71 @@ service cloud.firestore {
                               && request.resource.data.steps.size() <= 40;
         // Su autor, o un Admin para moderar.
         allow delete: if signedIn() && (request.auth.uid == uid || isAdmin());
+      }
+
+      // Valoraciones de Comunidad (#120, ver RecipeRatingRepository).
+      // recipeRatings/{recipeId} = { sum, count, lastRemoved }: la media, que lee cualquiera con cuenta.
+      // .../votes/{uid}: una valoración por persona; solo la leen el autor de la receta, quien la
+      // escribió y el Admin. Valoración y media se escriben juntas y aquí se comprueba que cuadren.
+      match /recipeRatings/{recipeId} {
+        function votePath(v) {
+          return /databases/$(database)/documents/users/$(uid)/recipeRatings/$(recipeId)/votes/$(v);
+        }
+        function before() { return resource == null ? {'sum': 0, 'count': 0} : resource.data; }
+        function statsOk() {
+          let a = request.resource.data;
+          let b = before();
+          return a.keys().hasOnly(['sum', 'count', 'lastRemoved'])
+                 && a.sum is int && a.count is int && a.sum >= 0 && a.count >= 0
+                 && a.lastRemoved is string
+                 && (
+                   // Valoro yo por primera vez.
+                   (a.count == b.count + 1
+                    && !exists(votePath(request.auth.uid))
+                    && existsAfter(votePath(request.auth.uid))
+                    && a.sum == b.sum + getAfter(votePath(request.auth.uid)).data.stars)
+                   // El autor de la receta (o un Admin) borra la valoración de lastRemoved.
+                   || ((request.auth.uid == uid || isAdmin())
+                       && a.count == b.count - 1
+                       && exists(votePath(a.lastRemoved))
+                       && !existsAfter(votePath(a.lastRemoved))
+                       && a.sum == b.sum - get(votePath(a.lastRemoved)).data.stars)
+                 );
+        }
+
+        allow read: if signedIn();
+        allow create, update: if signedIn() && statsOk();
+        allow delete: if false;
+
+        match /votes/{voterId} {
+          function statsPath() {
+            return /databases/$(database)/documents/users/$(uid)/recipeRatings/$(recipeId);
+          }
+          function recipePath() {
+            return /databases/$(database)/documents/users/$(uid)/recipes/$(recipeId);
+          }
+          function canSeeRecipe() {
+            return exists(recipePath())
+                   && (get(recipePath()).data.visibility == 'public'
+                       || (get(recipePath()).data.visibility == 'followers' && follows(request.auth.uid, uid)));
+          }
+          function countBefore() { return exists(statsPath()) ? get(statsPath()).data.count : 0; }
+
+          allow get: if signedIn() && (request.auth.uid == voterId || request.auth.uid == uid || isAdmin());
+          allow list: if signedIn() && (request.auth.uid == uid || isAdmin());
+          // Una sola vez (el id es mi uid y no se puede editar), no en mis recetas y con la media al día.
+          allow create: if active() && request.auth.uid == voterId && voterId != uid
+                        && request.resource.data.keys().hasOnly(['voterName', 'stars', 'comment', 'createdAt'])
+                        && request.resource.data.stars is int
+                        && request.resource.data.stars >= 1 && request.resource.data.stars <= 6
+                        && request.resource.data.comment is string && request.resource.data.comment.size() <= 500
+                        && request.resource.data.voterName is string && request.resource.data.voterName.size() <= 100
+                        && canSeeRecipe()
+                        && getAfter(statsPath()).data.count == countBefore() + 1;
+          allow update: if false;
+          allow delete: if signedIn() && (request.auth.uid == uid || isAdmin())
+                        && getAfter(statsPath()).data.get('lastRemoved', '') == voterId;
+        }
       }
     }
 
