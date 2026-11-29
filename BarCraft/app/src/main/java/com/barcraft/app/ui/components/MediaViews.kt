@@ -34,7 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
+import androidx.compose.foundation.Image
+import coil.compose.rememberAsyncImagePainter
 import com.barcraft.app.R
 import com.barcraft.app.utils.appContainer
 import kotlinx.coroutines.delay
@@ -61,9 +62,17 @@ private fun rememberMediaFile(mediaId: String): MediaLoad {
 internal fun rememberMediaFileOrNull(mediaId: String): File? =
     (rememberMediaFile(mediaId) as? MediaLoad.Ready)?.file
 
-/** Foto guardada en el servidor: se descarga al móvil la primera vez y después carga sin conexión. */
+/**
+ * Foto guardada en el servidor: se descarga al móvil la primera vez y después carga sin conexión.
+ * Se ve entera (`Fit`); con [backdrop] el hueco que sobra se rellena con la misma foto desenfocada.
+ */
 @Composable
-fun RemoteImage(mediaId: String, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Crop) {
+fun RemoteImage(
+    mediaId: String,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Fit,
+    backdrop: Boolean = true
+) {
     Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
         when (val s = rememberMediaFile(mediaId)) {
             MediaLoad.Loading -> CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
@@ -71,12 +80,16 @@ fun RemoteImage(mediaId: String, modifier: Modifier = Modifier, contentScale: Co
                 Icon(Icons.Outlined.CloudOff, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(stringResource(R.string.media_connect_to_download), style = MaterialTheme.typography.labelSmall)
             }
-            is MediaLoad.Ready -> AsyncImage(
-                model = s.file,
-                contentDescription = null,
-                contentScale = contentScale,
-                modifier = Modifier.fillMaxSize()
-            )
+            is MediaLoad.Ready -> {
+                val painter = rememberAsyncImagePainter(s.file)
+                if (backdrop) BlurredBackdrop(painter)
+                Image(
+                    painter = painter,
+                    contentDescription = null,
+                    contentScale = contentScale,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
         }
     }
 }

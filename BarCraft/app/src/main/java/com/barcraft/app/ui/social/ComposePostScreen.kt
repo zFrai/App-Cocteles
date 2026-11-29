@@ -53,8 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import coil.compose.AsyncImage
+import com.barcraft.app.ui.components.CocktailImage
 import com.barcraft.app.ui.components.rememberPhotoPicker
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -126,9 +125,10 @@ fun ComposePostScreen(initialCocktailId: Long, onDone: () -> Unit, onBack: () ->
                     val p = photo
                     if (p != null) {
                         Box {
-                            AsyncImage(
-                                model = p, contentDescription = null, contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxWidth().height(220.dp).clip(MaterialTheme.shapes.medium)
+                            // Vista previa entera (Fit), igual que se verá en la publicación.
+                            CocktailImage(
+                                p.toString(), null,
+                                Modifier.fillMaxWidth().height(220.dp).clip(MaterialTheme.shapes.medium)
                             )
                             FilledIconButton(
                                 onClick = { vm.setPhoto(null) },

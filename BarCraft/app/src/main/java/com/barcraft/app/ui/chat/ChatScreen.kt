@@ -454,7 +454,7 @@ fun ImageViewer(mediaId: String, onSave: () -> Unit, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(color = MaterialTheme.colorScheme.scrim, modifier = Modifier.fillMaxSize()) {
             Box {
-                RemoteImage(mediaId, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                RemoteImage(mediaId, Modifier.fillMaxSize(), backdrop = false)
                 Row(Modifier.align(Alignment.TopEnd).padding(16.dp)) {
                     FilledIconButton(onClick = onSave) { Icon(Icons.Outlined.Download, stringResource(R.string.chat_save_to_gallery)) }
                     Spacer(Modifier.width(8.dp))

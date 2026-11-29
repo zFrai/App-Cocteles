@@ -37,7 +37,10 @@ class MediaRepository(private val db: FirebaseFirestore, context: Context) {
     private val media get() = db.collection(Collections.MEDIA)
     private val downloadLock = Mutex()
 
-    /** Comprime la foto (máx. 1280 px) y la sube. Devuelve el id del archivo. */
+    /**
+     * Comprime la foto (máx. [MAX_SIDE] px de lado) y la sube. Devuelve el id del archivo.
+     * Se guarda una sola versión: guardar otra a calidad completa duplicaría el espacio en Firestore.
+     */
     suspend fun uploadImage(ownerUid: String, source: Uri): String {
         val bytes = withContext(Dispatchers.Default) { compressImage(source) }
         return upload(ownerUid, bytes, "image/jpeg")
@@ -46,7 +49,7 @@ class MediaRepository(private val db: FirebaseFirestore, context: Context) {
     /** Foto de perfil: se recorta en cuadrado por el centro (se ve en círculo) y se reduce a [AVATAR_SIDE] px. */
     suspend fun uploadAvatar(ownerUid: String, source: Uri): String {
         val bytes = withContext(Dispatchers.Default) {
-            val full = decode(source)
+            val full = decode(source, AVATAR_SOURCE_SIDE)
             val side = minOf(full.width, full.height)
             val square = Bitmap.createBitmap(full, (full.width - side) / 2, (full.height - side) / 2, side, side)
             val scaled = if (side > AVATAR_SIDE) Bitmap.createScaledBitmap(square, AVATAR_SIDE, AVATAR_SIDE, true) else square
@@ -134,8 +137,8 @@ class MediaRepository(private val db: FirebaseFirestore, context: Context) {
     }
 
     private fun compressImage(source: Uri): ByteArray {
-        var bitmap = decode(source)
-        var quality = 82
+        var bitmap = decode(source, MAX_SIDE).fitInside(MAX_SIDE)
+        var quality = INITIAL_JPEG_QUALITY
         while (true) {
             val out = ByteArrayOutputStream()
             bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
@@ -150,12 +153,20 @@ class MediaRepository(private val db: FirebaseFirestore, context: Context) {
         }
     }
 
-    private fun decode(source: Uri): Bitmap {
+    /** Reduce la foto para que su lado mayor no pase de [maxSide] (en Android 8 la decodificación no es exacta). */
+    private fun Bitmap.fitInside(maxSide: Int): Bitmap {
+        val longest = maxOf(width, height)
+        if (longest <= maxSide) return this
+        val scale = maxSide.toFloat() / longest
+        return Bitmap.createScaledBitmap(this, (width * scale).toInt(), (height * scale).toInt(), true)
+    }
+
+    private fun decode(source: Uri, maxSide: Int): Bitmap {
         val resolver = appContext.contentResolver
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, source)) { decoder, info, _ ->
                 val size = info.size
-                val scale = MAX_SIDE.toFloat() / maxOf(size.width, size.height)
+                val scale = maxSide.toFloat() / maxOf(size.width, size.height)
                 if (scale < 1f) decoder.setTargetSize((size.width * scale).toInt(), (size.height * scale).toInt())
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             }
@@ -163,7 +174,7 @@ class MediaRepository(private val db: FirebaseFirestore, context: Context) {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             resolver.openInputStream(source)?.use { BitmapFactory.decodeStream(it, null, bounds) }
             var sample = 1
-            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_SIDE) sample *= 2
+            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
             val opts = BitmapFactory.Options().apply { inSampleSize = sample }
             resolver.openInputStream(source)?.use { BitmapFactory.decodeStream(it, null, opts) }
                 ?: error("No se pudo leer la imagen")
@@ -174,7 +185,12 @@ class MediaRepository(private val db: FirebaseFirestore, context: Context) {
         /** Límite de un documento de Firestore (1 MiB) con margen. */
         const val MAX_BYTES = 900 * 1024
         private const val TARGET_IMAGE_BYTES = 450 * 1024
-        private const val MAX_SIDE = 1280
+        /** Lado mayor de las fotos del chat y las publicaciones: unas 3 veces menos que a 1280 px. */
+        private const val MAX_SIDE = 720
+        /** A 720 px los defectos del JPEG se notan más, así que se empieza con más calidad que antes (82). */
+        private const val INITIAL_JPEG_QUALITY = 88
+        /** La foto de perfil se lee más grande para que el recorte no pierda detalle. */
+        private const val AVATAR_SOURCE_SIDE = 1280
         private const val AVATAR_SIDE = 512
     }
 }
