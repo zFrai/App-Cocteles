@@ -607,7 +607,7 @@
     <string name="profile_notify_comments">Avisos de comentarios</string>
     <string name="profile_notify_messages">Avisos de mensajes</string>
     <string name="profile_notify_followers">Avisos de nuevos seguidores</string>
-    <string name="profile_notify_note">Los avisos se guardan ya; las notificaciones en el móvil llegarán en una próxima versión.</string>
+    <string name="profile_notify_note">Los avisos llegan mientras BarCraft está abierta o en segundo plano. Si Android la cierra del todo, no llegan hasta que vuelvas a abrirla.</string>
     <string name="profile_admin_panel">Panel de Admin</string>
     <string name="profile_admin_panel_desc">Usuarios, denuncias y moderación</string>
     <string name="profile_section_security">Seguridad y almacenamiento</string>
@@ -740,4 +740,20 @@
     <string name="msg_rating_already">Ya habías valorado esta receta</string>
     <string name="msg_rating_failed">No se pudo enviar la valoración</string>
     <string name="msg_rating_delete_failed">No se pudo borrar la valoración</string>
+
+    <!-- Notificaciones (#115) -->
+    <string name="notif_channel_messages">Mensajes</string>
+    <string name="notif_channel_followers">Seguidores</string>
+    <string name="notif_channel_posts">Comentarios en tus publicaciones</string>
+    <string name="notif_new_message">Mensaje nuevo</string>
+    <string name="notif_follow_request_title">Solicitud de seguimiento</string>
+    <string name="notif_follow_request">%1$s quiere seguirte</string>
+    <string name="notif_new_follower_title">Nuevo seguidor</string>
+    <string name="notif_new_follower">%1$s ha empezado a seguirte</string>
+    <plurals name="notif_new_comments_title">
+        <item quantity="one">%1$d comentario nuevo en tu publicación</item>
+        <item quantity="other">%1$d comentarios nuevos en tu publicación</item>
+    </plurals>
+    <string name="profile_notify_blocked">Notificaciones desactivadas en el móvil</string>
+    <string name="profile_notify_blocked_hint">Toca para activarlas en los ajustes de Android.</string>
 </resources>

@@ -7,6 +7,8 @@ import com.barcraft.app.data.local.LockStore
 import com.barcraft.app.data.local.SavedChatRecipes
 import com.barcraft.app.data.local.SettingsStore
 import com.barcraft.app.data.remote.FirebaseProvider
+import com.barcraft.app.notifications.NotificationWatcher
+import com.barcraft.app.notifications.Notifier
 import com.barcraft.app.repository.AuthRepository
 import com.barcraft.app.repository.AvatarCache
 import com.barcraft.app.repository.ChatRepository
@@ -77,4 +79,8 @@ class AppContainer(context: Context) {
     val mediaRepository by lazy { MediaRepository(firestore, appContext) }
     val reportRepository by lazy { ReportRepository(firestore) }
     val avatarCache by lazy { AvatarCache(userRepository) }
+
+    /** Notificaciones locales (#115). */
+    val notifier by lazy { Notifier(appContext) }
+    val notificationWatcher by lazy { NotificationWatcher(this) }
 }

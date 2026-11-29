@@ -83,6 +83,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.barcraft.app.notifications.openNotificationSettings
+import com.barcraft.app.utils.appContainer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -115,6 +118,13 @@ fun ProfileScreen(
     val theme by vm.theme.collectAsStateWithLifecycle()
     val roleTheme by vm.roleTheme.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val notifier = appContainer().notifier
+    var notificationsAllowed by remember { mutableStateOf(notifier.canNotify()) }
+    // Al volver de los ajustes de Android se comprueba otra vez.
+    LifecycleResumeEffect(Unit) {
+        notificationsAllowed = notifier.canNotify()
+        onPauseOrDispose { }
+    }
     val snackbar = remember { SnackbarHostState() }
     var editing by remember { mutableStateOf(false) }
     var editingLinks by remember { mutableStateOf(false) }
@@ -284,6 +294,14 @@ fun ProfileScreen(
                                 trailingContent = {
                                     Switch(checked = me.privateAccount, onCheckedChange = { vm.setPrivateAccount(me.uid, it) })
                                 },
+                                colors = itemColors
+                            )
+                            // Sin permiso de Android no llega ningún aviso: se ofrece activarlo (#115).
+                            if (!notificationsAllowed) ListItem(
+                                headlineContent = { Text(stringResource(R.string.profile_notify_blocked)) },
+                                supportingContent = { Text(stringResource(R.string.profile_notify_blocked_hint)) },
+                                leadingContent = { Icon(Icons.Outlined.NotificationsOff, null) },
+                                modifier = Modifier.clickable { openNotificationSettings(context) },
                                 colors = itemColors
                             )
                             NotificationSwitch(stringResource(R.string.profile_notify_comments), prefs.comments, itemColors) {

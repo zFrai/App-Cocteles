@@ -29,6 +29,13 @@ class SettingsStore(context: Context) {
     private val _guestMode = MutableStateFlow(prefs.getBoolean(KEY_GUEST, false))
     val guestMode: StateFlow<Boolean> = _guestMode.asStateFlow()
 
+    /** true cuando ya se ha pedido el permiso de notificaciones una vez (#115). */
+    val notificationsAsked: Boolean get() = prefs.getBoolean(KEY_NOTIF_ASKED, false)
+
+    fun markNotificationsAsked() {
+        prefs.edit().putBoolean(KEY_NOTIF_ASKED, true).apply()
+    }
+
     fun setTheme(theme: AppTheme) {
         prefs.edit().putString(KEY_THEME, theme.name).apply()
         _theme.value = theme
@@ -47,5 +54,6 @@ class SettingsStore(context: Context) {
     private companion object {
         const val KEY_THEME = "app_theme"
         const val KEY_GUEST = "guest_mode"
+        const val KEY_NOTIF_ASKED = "notifications_asked"
     }
 }

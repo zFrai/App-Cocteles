@@ -35,6 +35,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import com.barcraft.app.notifications.NotificationRoute
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,6 +65,11 @@ fun PostDetailScreen(postId: String, onBack: () -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
+    // Mientras se ve la publicación no se avisa de sus comentarios (#115).
+    DisposableEffect(postId) {
+        NotificationRoute.openPostId = postId
+        onDispose { if (NotificationRoute.openPostId == postId) NotificationRoute.openPostId = null }
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
