@@ -95,7 +95,8 @@ private fun ThemePairCard(pair: ThemePair, current: AppTheme, onApply: (AppTheme
     // Versión visible: la activa si la ficha es la del tema actual; si no, la oscura.
     var showDark by rememberSaveable(pair) { mutableStateOf(if (active) current == pair.dark else true) }
     LaunchedEffect(current) { if (active) showDark = current == pair.dark }
-    val shown = if (showDark) pair.dark else pair.light
+    val light = pair.light
+    val shown = if (showDark || light == null) pair.dark else light
     val scheme = shown.colorScheme
     val shape = MaterialTheme.shapes.medium
 
@@ -120,7 +121,7 @@ private fun ThemePairCard(pair: ThemePair, current: AppTheme, onApply: (AppTheme
                         val dx = offset.value
                         when {
                             dx > threshold -> { showDark = true; onApply(pair.dark) }
-                            dx < -threshold -> { showDark = false; onApply(pair.light) }
+                            dx < -threshold && light != null -> { showDark = false; onApply(light) }
                         }
                         scope.launch { offset.animateTo(0f) }
                     },
@@ -140,7 +141,7 @@ private fun ThemePairCard(pair: ThemePair, current: AppTheme, onApply: (AppTheme
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(shown.labelRes), style = MaterialTheme.typography.titleSmall, color = scheme.primary)
                     Text(
-                        stringResource(if (showDark) R.string.theme_picker_dark else R.string.theme_picker_light),
+                        stringResource(if (shown == pair.dark) R.string.theme_picker_dark else R.string.theme_picker_light),
                         style = MaterialTheme.typography.labelSmall,
                         color = scheme.onSurfaceVariant
                     )
@@ -152,14 +153,14 @@ private fun ThemePairCard(pair: ThemePair, current: AppTheme, onApply: (AppTheme
                     }
                 }
             }
-            // Flechas laterales: recuerdan hacia dónde deslizar.
-            Text(
+            // Flechas laterales: recuerdan hacia dónde deslizar (solo si hay versión clara).
+            if (light != null) Text(
                 "‹ ☀",
                 style = MaterialTheme.typography.labelSmall,
                 color = scheme.onSurfaceVariant.copy(alpha = if (showDark) 0.8f else 0.3f),
                 modifier = Modifier.align(Alignment.CenterStart).padding(start = 6.dp)
             )
-            Text(
+            if (light != null) Text(
                 "☾ ›",
                 style = MaterialTheme.typography.labelSmall,
                 color = scheme.onSurfaceVariant.copy(alpha = if (showDark) 0.3f else 0.8f),
