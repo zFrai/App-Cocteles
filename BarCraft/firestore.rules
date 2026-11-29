@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Reglas de seguridad de BarCraft (v3.1).
+// Reglas de seguridad de BarCraft (v3.2).
 // Pégalas en Firebase Console > Firestore Database > Reglas > Publicar.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -204,12 +204,23 @@ service cloud.firestore {
       match /messages/{messageId} {
         function inRoom() { return request.auth.uid in room().participants; }
         function notBlocked() { return room().get('blockedBy', []).size() == 0; }
+        // Receta enviada como tarjeta (#113): copia con nombre y listas acotadas.
+        function validRecipe() {
+          let d = request.resource.data;
+          return d.type != 'recipe'
+            || (d.recipe is map
+                && d.recipe.name is string && d.recipe.name.size() > 0 && d.recipe.name.size() <= 100
+                && d.recipe.authorId is string
+                && d.recipe.ingredients is list && d.recipe.ingredients.size() <= 40
+                && d.recipe.steps is list && d.recipe.steps.size() <= 40);
+        }
 
         allow read: if signedIn() && inRoom();
         allow create: if active() && inRoom() && notBlocked()
                       && request.resource.data.senderId == request.auth.uid
-                      && request.resource.data.type in ['text', 'image', 'audio', 'gif', 'sticker']
-                      && request.resource.data.text.size() <= 2000;
+                      && request.resource.data.type in ['text', 'image', 'audio', 'gif', 'sticker', 'recipe']
+                      && request.resource.data.text.size() <= 2000
+                      && validRecipe();
         // Reacciones: cada uno solo puede tocar la suya.
         allow update: if active() && inRoom()
                       && changed().hasOnly(['reactions'])

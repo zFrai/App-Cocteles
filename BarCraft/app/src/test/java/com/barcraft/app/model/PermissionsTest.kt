@@ -24,6 +24,12 @@ class PermissionsTest {
     }
 
     @Test
+    fun crearRecetas_soloBarmanYAdmin() {
+        // Decisión de 29-11-2026: los comensales (con o sin cuenta) no tienen recetas propias.
+        assertEquals(listOf(Role.BARMAN, Role.ADMIN), quienPuede(Permissions::canCreateRecipes))
+    }
+
+    @Test
     fun comentar_cualquieraConCuenta() {
         assertEquals(listOf(Role.CLIENTE, Role.BARMAN, Role.ADMIN), quienPuede(Permissions::canComment))
     }
@@ -46,6 +52,7 @@ class PermissionsTest {
     @Test
     fun elInvitadoNoPuedeNadaDeLaComunidad() {
         assertFalse(Permissions.canPublishPosts(invitado))
+        assertFalse(Permissions.canCreateRecipes(invitado))
         assertFalse(Permissions.canComment(invitado))
         assertFalse(Permissions.canDeleteRatings(invitado))
         assertFalse(Permissions.canModerate(invitado))

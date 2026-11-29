@@ -265,6 +265,17 @@ class ChatRoomViewModel(
         _uploading.value = false
     }
 
+    /** Guarda en "Mis recetas" la receta de un mensaje recibido (#114). */
+    fun saveRecipe(message: ChatMessage) {
+        val recipe = message.recipe ?: return
+        viewModelScope.launch {
+            _errors.emit(
+                runCatching { saveReceivedRecipe(container, me, recipe) }
+                    .getOrElse { Txt.get(R.string.msg_recipe_save_failed) }
+            )
+        }
+    }
+
     // ── Reacciones y borrado ─────────────────────────────────────────
     fun react(message: ChatMessage, emoji: String) {
         val current = message.reactions[me.uid]

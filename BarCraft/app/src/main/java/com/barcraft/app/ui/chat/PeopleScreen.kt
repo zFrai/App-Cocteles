@@ -56,7 +56,7 @@ import kotlinx.coroutines.launch
  * [onBack] es null cuando se muestra como pestaña de la barra inferior.
  */
 @Composable
-fun PeopleScreen(onBack: (() -> Unit)?, onRoomReady: (String) -> Unit) {
+fun PeopleScreen(onBack: (() -> Unit)?, onRoomReady: (String) -> Unit, onOpenProfile: ((String) -> Unit)? = null) {
     val me = LocalAppSession.current.profile ?: return
     val vm = appViewModel(key = "people_dir_${me.uid}") { PeopleViewModel(it, me) }
     val people by vm.state.collectAsStateWithLifecycle()
@@ -123,7 +123,7 @@ fun PeopleScreen(onBack: (() -> Unit)?, onRoomReady: (String) -> Unit) {
                 )
                 else -> LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
                     items(list, key = { it.profile.uid }) { person ->
-                        PersonRow(person, vm, onOpenChat = onRoomReady)
+                        PersonRow(person, vm, onOpenChat = onRoomReady, onOpenProfile = onOpenProfile)
                     }
                 }
             }

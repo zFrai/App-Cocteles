@@ -77,6 +77,16 @@
     <string name="message_preview_audio">🎤 Nota de voz</string>
     <string name="message_preview_gif">GIF</string>
     <string name="message_preview_sticker">Sticker</string>
+    <string name="message_preview_recipe">🍸 Receta: %1$s</string>
+    <string name="recipe_send_by_chat">Enviar por chat</string>
+    <string name="recipe_send_title">Enviar «%1$s»</string>
+    <string name="recipe_send_no_chats">Aún no tienes conversaciones. Busca a alguien y escríbele para poder enviarle recetas.</string>
+    <string name="recipe_send_nothing">Vuelve a la receta y pulsa otra vez "Enviar por chat".</string>
+    <string name="recipe_message_by">Receta de %1$s</string>
+    <string name="recipe_message_open">Ver receta</string>
+    <string name="recipe_message_deleted">Este mensaje se ha borrado.</string>
+    <string name="recipe_message_save">Guardar</string>
+    <string name="msg_recipe_already_saved">Ya la guardaste en tus recetas</string>
     <!-- Fechas relativas -->
     <string name="time_now">ahora</string>
     <plurals name="time_minutes_ago">
@@ -521,6 +531,11 @@
     <string name="person_remove_follower">Quitar de mis seguidores</string>
     <string name="person_reject_request">Rechazar solicitud</string>
     <string name="person_block">Bloquear</string>
+    <string name="user_profile_title">Perfil</string>
+    <string name="user_profile_unavailable_title">Perfil no disponible</string>
+    <string name="user_profile_unavailable_message">Esta cuenta no existe o la tienes bloqueada.</string>
+    <string name="user_profile_private">Cuenta privada. Síguela para ver su descripción, sus redes y dónde trabaja.</string>
+    <string name="user_profile_empty">Aún no ha escrito nada en su perfil.</string>
     <!-- Buscar personas -->
     <string name="people_title">Buscar personas</string>
     <string name="people_scan_qr">Escanear QR</string>

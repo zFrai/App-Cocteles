@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.LocalBar
 import androidx.compose.material.icons.outlined.Public
@@ -169,6 +170,32 @@ private fun SharedRecipeListContent(recipes: List<SharedRecipe>?, onOpen: (Share
 //  Detalle de una receta compartida
 // ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Borrador para guardar una receta de otra persona en "Mis recetas": Privada, en el móvil y con el
+ * crédito del autor al final de la descripción (Comunidad y chat, #114).
+ */
+fun SharedRecipe.toPrivateCopy(): CocktailDraft = CocktailDraft(
+    name = name,
+    description = buildString {
+        append(description)
+        if (isNotEmpty()) append("\n\n")
+        append(
+            if (authorHandle.isNotBlank()) Txt.get(R.string.shared_copy_credit_handle, authorName, authorHandle)
+            else Txt.get(R.string.shared_copy_credit, authorName)
+        )
+    },
+    imageUri = imageUrl,
+    category = category,
+    difficulty = difficulty,
+    prepTimeMinutes = prepTimeMinutes,
+    hasSmoke = hasSmoke,
+    hasGarnish = garnishDescription.isNotBlank(),
+    garnishDescription = garnishDescription,
+    visibility = RecipeVisibility.PRIVATE.id,
+    ingredients = ingredients.map { IngredientDraft(it.name, it.amount, it.type) },
+    steps = steps
+)
+
 class SharedRecipeViewModel(
     private val container: AppContainer,
     authorId: String,
@@ -189,35 +216,19 @@ class SharedRecipeViewModel(
 
     /** Copia la receta a "Mis recetas" (en el móvil, como Privada). */
     fun saveCopy(r: SharedRecipe) = launchSafely(_messages, Txt.get(R.string.msg_recipe_save_failed)) {
-        container.cocktailRepository.save(
-            CocktailDraft(
-                name = r.name,
-                description = buildString {
-                    append(r.description)
-                    if (isNotEmpty()) append("\n\n")
-                    append(
-                        if (r.authorHandle.isNotBlank()) Txt.get(R.string.shared_copy_credit_handle, r.authorName, r.authorHandle)
-                        else Txt.get(R.string.shared_copy_credit, r.authorName)
-                    )
-                },
-                imageUri = r.imageUrl,
-                category = r.category,
-                difficulty = r.difficulty,
-                prepTimeMinutes = r.prepTimeMinutes,
-                hasSmoke = r.hasSmoke,
-                hasGarnish = r.garnishDescription.isNotBlank(),
-                garnishDescription = r.garnishDescription,
-                visibility = RecipeVisibility.PRIVATE.id,
-                ingredients = r.ingredients.map { IngredientDraft(it.name, it.amount, it.type) },
-                steps = r.steps
-            )
-        )
+        container.cocktailRepository.save(r.toPrivateCopy())
         _messages.emit(Txt.get(R.string.msg_recipe_saved))
     }
 }
 
 @Composable
-fun SharedRecipeScreen(authorId: String, recipeId: String, onBack: () -> Unit) {
+fun SharedRecipeScreen(
+    authorId: String,
+    recipeId: String,
+    onBack: () -> Unit,
+    /** Enviar la receta a un chat (#113). Null sin cuenta. */
+    onSendByChat: ((SharedRecipe) -> Unit)? = null
+) {
     val vm = appViewModel(key = "shared_${authorId}_$recipeId") { SharedRecipeViewModel(it, authorId, recipeId) }
     val state by vm.recipe.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -230,7 +241,12 @@ fun SharedRecipeScreen(authorId: String, recipeId: String, onBack: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = { FitText(recipe?.name ?: stringResource(R.string.shared_recipe_fallback)) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } }
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } },
+                actions = {
+                    if (recipe != null && onSendByChat != null) IconButton(onClick = { onSendByChat(recipe) }) {
+                        Icon(Icons.AutoMirrored.Outlined.Send, stringResource(R.string.recipe_send_by_chat))
+                    }
+                }
             )
         },
         floatingActionButton = {
@@ -248,43 +264,50 @@ fun SharedRecipeScreen(authorId: String, recipeId: String, onBack: () -> Unit) {
                 stringResource(R.string.shared_unavailable_message),
                 modifier = Modifier.padding(padding)
             )
-            else -> LazyColumn(
-                Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                item { SharedRecipeCard(recipe, onOpen = {}) }
-                item {
-                    SectionCard {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            SectionTitle(stringResource(R.string.shared_ingredients))
-                            recipe.ingredients.forEach { ing ->
-                                Row {
-                                    Text(ing.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                                    Text(ing.amount, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
-                                }
-                            }
-                            if (recipe.garnishDescription.isNotBlank()) Text(
-                                stringResource(R.string.shared_garnish, recipe.garnishDescription),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            if (recipe.hasSmoke) Text(
-                                stringResource(R.string.shared_smoke),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+            else -> SharedRecipeDetails(recipe, Modifier.fillMaxSize().padding(padding))
+        }
+    }
+}
+
+
+/** Ficha completa de una receta compartida: tarjeta, ingredientes y pasos (Comunidad y chat). */
+@Composable
+fun SharedRecipeDetails(recipe: SharedRecipe, modifier: Modifier = Modifier) {
+    LazyColumn(
+        modifier,
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item { SharedRecipeCard(recipe, onOpen = {}) }
+        item {
+            SectionCard {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SectionTitle(stringResource(R.string.shared_ingredients))
+                    recipe.ingredients.forEach { ing ->
+                        Row {
+                            Text(ing.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                            Text(ing.amount, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
                         }
                     }
+                    if (recipe.garnishDescription.isNotBlank()) Text(
+                        stringResource(R.string.shared_garnish, recipe.garnishDescription),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (recipe.hasSmoke) Text(
+                        stringResource(R.string.shared_smoke),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-                if (recipe.steps.isNotEmpty()) item {
-                    SectionCard {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SectionTitle(stringResource(R.string.shared_steps))
-                            recipe.steps.forEachIndexed { i, step ->
-                                Text(stringResource(R.string.shared_step, i + 1, step), style = MaterialTheme.typography.bodyLarge)
-                            }
-                        }
+            }
+        }
+        if (recipe.steps.isNotEmpty()) item {
+            SectionCard {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionTitle(stringResource(R.string.shared_steps))
+                    recipe.steps.forEachIndexed { i, step ->
+                        Text(stringResource(R.string.shared_step, i + 1, step), style = MaterialTheme.typography.bodyLarge)
                     }
                 }
             }

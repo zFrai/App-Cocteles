@@ -43,6 +43,17 @@ object Routes {
 
     const val CHAT = "chat/{roomId}"
     fun chat(roomId: String) = "chat/$roomId"
+
+    /** Perfil de otra persona (#119). */
+    const val USER = "user/{uid}"
+    fun user(uid: String) = "user/$uid"
+
+    /** Elegir chat para enviar una receta (#113). La receta va en PendingRecipeShare. */
+    const val SEND_RECIPE = "chat-send-recipe"
+
+    /** Receta que llegó en un mensaje de chat. */
+    const val CHAT_RECIPE = "chat/{roomId}/recipe/{messageId}"
+    fun chatRecipe(roomId: String, messageId: String) = "chat/$roomId/recipe/$messageId"
 }
 
 /** Pestañas de la barra inferior. El panel de Admin se abre desde Perfil. */
