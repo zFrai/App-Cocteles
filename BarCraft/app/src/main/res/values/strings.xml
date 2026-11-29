@@ -490,6 +490,9 @@
     <string name="giphy_search_stickers">Buscar stickers</string>
     <string name="giphy_powered_by">Powered by GIPHY</string>
     <string name="giphy_error">No se pudo conectar con GIPHY</string>
+    <string name="giphy_error_missing_key">Falta la clave de GIPHY en esta versión de la app.</string>
+    <string name="giphy_error_invalid_key">GIPHY no acepta la clave de la app. Hay que revisarla en developers.giphy.com.</string>
+    <string name="giphy_error_rate_limit">Se ha llegado al límite de búsquedas de GIPHY. Prueba dentro de un rato.</string>
     <!-- Fila de persona -->
     <string name="person_private_account">Cuenta privada</string>
     <string name="person_wants_to_follow">Quiere seguirte</string>

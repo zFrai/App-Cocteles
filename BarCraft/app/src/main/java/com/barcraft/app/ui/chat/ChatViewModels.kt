@@ -353,7 +353,18 @@ class GiphyViewModel(private val giphy: GiphyRepository) : ViewModel() {
             _loading.value = true
             val result = giphy.search(kind, query)
             _results.value = result.getOrDefault(emptyList())
-            _error.value = result.exceptionOrNull()?.let { Txt.get(R.string.giphy_error) }
+            _error.value = result.exceptionOrNull()?.let { e ->
+                val problem = (e as? GiphyRepository.GiphyException)?.problem ?: GiphyRepository.Problem.OTHER
+                Txt.get(
+                    when (problem) {
+                        GiphyRepository.Problem.MISSING_KEY -> R.string.giphy_error_missing_key
+                        GiphyRepository.Problem.INVALID_KEY -> R.string.giphy_error_invalid_key
+                        GiphyRepository.Problem.RATE_LIMIT -> R.string.giphy_error_rate_limit
+                        GiphyRepository.Problem.NO_CONNECTION -> R.string.error_no_connection
+                        GiphyRepository.Problem.OTHER -> R.string.giphy_error
+                    }
+                )
+            }
             _loading.value = false
         }
     }

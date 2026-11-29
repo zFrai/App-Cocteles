@@ -96,6 +96,7 @@ import com.barcraft.app.ui.components.formatDuration
 import com.barcraft.app.ui.components.rememberPhotoPicker
 import com.barcraft.app.ui.navigation.LocalAppSession
 import com.barcraft.app.utils.DateUtils
+import com.barcraft.app.utils.appContainer
 import com.barcraft.app.utils.appViewModel
 import kotlinx.coroutines.delay
 
@@ -115,6 +116,7 @@ fun ChatScreen(roomId: String, onBack: () -> Unit) {
     var selected by remember { mutableStateOf<ChatMessage?>(null) }
     var viewer by remember { mutableStateOf<String?>(null) }
     var giphyOpen by remember { mutableStateOf(false) }
+    val giphyConfigured = appContainer().giphyRepository.isConfigured
     var menuOpen by remember { mutableStateOf(false) }
     /** Denuncia en curso: null = cerrada. El mensaje dentro es opcional (denuncia de la persona en general). */
     var reporting by remember { mutableStateOf<ReportDraft?>(null) }
@@ -178,7 +180,10 @@ fun ChatScreen(roomId: String, onBack: () -> Unit) {
                         )
                         else -> Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = { photoPicker.choose() }) { Icon(Icons.Outlined.AddPhotoAlternate, stringResource(R.string.chat_photo)) }
-                            IconButton(onClick = { giphyOpen = true }) { Icon(Icons.Outlined.Gif, stringResource(R.string.chat_gifs_and_stickers)) }
+                            // Sin clave de GIPHY (secrets.properties) no se enseña un selector que solo daría error.
+                            if (giphyConfigured) {
+                                IconButton(onClick = { giphyOpen = true }) { Icon(Icons.Outlined.Gif, stringResource(R.string.chat_gifs_and_stickers)) }
+                            }
                             OutlinedTextField(
                                 value = text, onValueChange = { text = it },
                                 placeholder = { Text(stringResource(R.string.chat_message_hint)) },
