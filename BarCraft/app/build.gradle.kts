@@ -85,6 +85,9 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
+    // Tests unitarios (se ejecutan en el PC, sin móvil): ./gradlew testDebugUnitTest
+    testImplementation(libs.junit)
+
     androidTestImplementation(libs.androidx.room.testing)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
