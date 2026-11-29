@@ -28,6 +28,9 @@ class ProfileViewModel(private val container: AppContainer) : ViewModel() {
 
     fun setTheme(theme: AppTheme) = container.settings.setTheme(theme)
 
+    /** Barman o Admin: ver la app como Cliente (#123). */
+    fun setClientView(enabled: Boolean) = container.settings.setClientView(enabled)
+
     fun updateProfile(uid: String, name: String, bio: String) {
         if (name.trim().length < 2) {
             viewModelScope.launch { _messages.emit(Txt.get(R.string.msg_name_too_short)) }

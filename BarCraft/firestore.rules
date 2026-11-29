@@ -1,6 +1,7 @@
 rules_version = '2';
 
-// Reglas de seguridad de BarCraft (v3.4).
+// Reglas de seguridad de BarCraft (v3.5).
+// v3.5 (#123): el invitado (sin sesión) lee lo público; solo Barman y Admin suben recetas; Favoritos.
 // Pégalas en Firebase Console > Firestore Database > Reglas > Publicar.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -18,6 +19,8 @@ service cloud.firestore {
     function active() { return signedIn() && me().banned != true; }
     // Debe coincidir con Permissions.canPublishPosts en model/Role.kt
     function canPublish() { return active() && me().role in ['barman', 'admin']; }
+    // Debe coincidir con Permissions.canCreateRecipes: los comensales no tienen recetas (#123).
+    function canHaveRecipes() { return active() && me().role in ['barman', 'admin']; }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
 
     // ── Seguimientos (ver FriendsRepository) ─────────────────────
@@ -75,7 +78,8 @@ service cloud.firestore {
                && (!('email' in changed()) || !('email' in request.resource.data));
       }
 
-      allow read: if signedIn();
+      // Perfil público: también lo ve el invitado sin sesión (#123), como en Comunidad.
+      allow read: if true;
       // Al registrarse cada uno crea SU documento, siempre como Comensal (#125).
       // Barman lo da un Admin tras revisar una solicitud (barmanRequests).
       allow create: if signedIn() && request.auth.uid == uid
@@ -103,13 +107,32 @@ service cloud.firestore {
         allow read, write: if signedIn() && request.auth.uid == uid;
       }
 
+      // Favoritos de la Vista Cliente (#123, ver FavoritesRepository): solo su dueño los escribe.
+      // Los ven quienes pueden ver su perfil completo (#119): cuenta pública, o le sigues.
+      match /favorites/{favId} {
+        allow read: if signedIn()
+                    && (request.auth.uid == uid || !isPrivate(uid) || follows(request.auth.uid, uid));
+        allow create, update: if active() && request.auth.uid == uid
+                              && request.resource.data.keys().hasOnly(['authorId', 'recipeId', 'recipe', 'savedAt'])
+                              && request.resource.data.authorId is string
+                              && request.resource.data.recipeId is string
+                              && request.resource.data.recipe is map
+                              && request.resource.data.recipe.name is string
+                              && request.resource.data.recipe.name.size() <= 100
+                              && request.resource.data.recipe.get('ingredients', []).size() <= 40
+                              && request.resource.data.recipe.get('steps', []).size() <= 40;
+        allow delete: if signedIn() && request.auth.uid == uid;
+      }
+
       // Recetas compartidas (ver RecipeShareRepository). Las privadas no se suben.
       match /recipes/{recipeId} {
-        allow read: if signedIn()
-                    && (request.auth.uid == uid
-                        || resource.data.visibility == 'public'
-                        || (resource.data.visibility == 'followers' && follows(request.auth.uid, uid)));
-        allow create, update: if active() && request.auth.uid == uid
+        // Las públicas las ve también el invitado sin sesión (#123).
+        allow read: if resource.data.visibility == 'public'
+                    || (signedIn()
+                        && (request.auth.uid == uid
+                            || (resource.data.visibility == 'followers' && follows(request.auth.uid, uid))));
+        // Solo Barman y Admin suben recetas (#123); un comensal no tiene "Mis recetas".
+        allow create, update: if canHaveRecipes() && request.auth.uid == uid
                               && request.resource.data.authorId == uid
                               && request.resource.data.visibility in ['followers', 'public']
                               && request.resource.data.name is string
@@ -151,7 +174,8 @@ service cloud.firestore {
                  );
         }
 
-        allow read: if signedIn();
+        // La media se ve también sin sesión (#123).
+        allow read: if true;
         allow create, update: if signedIn() && statsOk();
         allow delete: if false;
 
@@ -191,7 +215,7 @@ service cloud.firestore {
     // tags/{tag} = { uid }. El id del documento es el tag, así que no puede haber dos iguales.
     // Comunidad: consulta de grupo con todas las recetas públicas.
     match /{path=**}/recipes/{recipeId} {
-      allow read: if signedIn() && resource.data.visibility == 'public';
+      allow read: if resource.data.visibility == 'public';
     }
 
     // ── Emails (fuera del perfil público) ──────────────────────────
@@ -298,10 +322,9 @@ service cloud.firestore {
     // ── Fotos y notas de voz ───────────────────────────────────
     match /media/{mediaId} {
       // Los archivos privados (foto del título de barman, #125) solo los ven su dueño y los Admins.
-      allow read: if signedIn()
-                  && (resource.data.get('private', false) != true
-                      || resource.data.ownerId == request.auth.uid
-                      || isAdmin());
+      // Fotos públicas: también sin sesión (invitado, #123).
+      allow read: if resource.data.get('private', false) != true
+                  || (signedIn() && (resource.data.ownerId == request.auth.uid || isAdmin()));
       allow create: if active() && request.resource.data.ownerId == request.auth.uid
                     && request.resource.data.data.size() <= 1000000;
       allow delete: if signedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
@@ -386,7 +409,8 @@ service cloud.firestore {
 
     // ── Comunidad (red social) ─────────────────────────────────
     match /posts/{postId} {
-      allow read: if signedIn();
+      // Comunidad se puede mirar sin sesión (invitado, #123).
+      allow read: if true;
       allow create: if canPublish() && request.resource.data.authorId == request.auth.uid
                     && request.resource.data.likes.size() == 0
                     && request.resource.data.commentCount == 0;
@@ -399,7 +423,7 @@ service cloud.firestore {
       allow delete: if signedIn() && (resource.data.authorId == request.auth.uid || isAdmin());
 
       match /comments/{commentId} {
-        allow read: if signedIn();
+        allow read: if true;
         allow create: if active() && request.resource.data.authorId == request.auth.uid
                       && request.resource.data.text.size() > 0
                       && request.resource.data.text.size() <= 1000;
