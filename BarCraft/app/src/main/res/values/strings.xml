@@ -194,6 +194,7 @@
     <string name="biometric_error_retry">No se pudo usar la huella. Inténtalo de nuevo.</string>
     <!-- Botones genéricos -->
     <string name="action_cancel">Cancelar</string>
+    <string name="action_undo">Deshacer</string>
 
     <!-- ===== Navegación y componentes compartidos ===== -->
     <!-- Pestañas de la barra inferior -->
@@ -252,6 +253,7 @@
     <string name="recipes_no_results_message">Prueba con otra búsqueda o quita los filtros.</string>
     <string name="recipes_delete_title">¿Eliminar %1$s?</string>
     <string name="recipes_delete_message">Se borrarán también sus ingredientes, pasos y valoraciones.</string>
+    <string name="recipes_deleted">%1$s eliminado</string>
     <!-- Tarjeta de cóctel -->
     <string name="cocktail_tag_smoke">Humo</string>
     <string name="cocktail_tag_garnish">Garnish</string>

@@ -72,10 +72,20 @@ class CocktailListViewModel(private val repo: CocktailRepository) : ViewModel() 
 
     fun toggleFavorite(c: CocktailEntity) = viewModelScope.launch { repo.setFavorite(c.id, !c.isFavorite) }
 
-    fun delete(c: CocktailEntity) = viewModelScope.launch {
+    /** Receta recién borrada: la lista enseña un Snackbar con "Deshacer". */
+    val recentlyDeleted: StateFlow<CocktailWithDetails?> = repo.recentlyDeleted
+
+    /** La foto se borra cuando ya no se puede deshacer ([finishDelete]). */
+    fun delete(c: CocktailEntity, onDeleted: () -> Unit = {}) = viewModelScope.launch {
         repo.delete(c)
-        ImageUtils.deleteLocal(c.imageUri)
+        onDeleted()
     }
+
+    fun undoDelete(onRestored: (CocktailWithDetails) -> Unit = {}) = viewModelScope.launch {
+        repo.undoDelete()?.let(onRestored)
+    }
+
+    fun finishDelete() = repo.finishDelete()
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -106,8 +116,7 @@ class CocktailDetailViewModel(
 
     fun delete(onDone: () -> Unit) = viewModelScope.launch {
         cocktail.value?.cocktail?.let {
-            repo.delete(it)
-            ImageUtils.deleteLocal(it.imageUri)
+            repo.delete(it) // la lista ofrece "Deshacer"; la foto se borra después
             if (it.visibility != "private") unshare?.invoke(it.id)
         }
         onDone()

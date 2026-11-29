@@ -8,7 +8,11 @@ import com.barcraft.app.data.local.entity.CocktailWithDetails
 import com.barcraft.app.data.local.entity.IngredientEntity
 import com.barcraft.app.data.local.entity.RatingEntity
 import com.barcraft.app.data.local.entity.StepEntity
+import com.barcraft.app.utils.ImageUtils
 import com.barcraft.app.utils.Txt
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -122,7 +126,41 @@ class CocktailRepository(
         id
     }
 
-    suspend fun delete(cocktail: CocktailEntity) = dao.deleteCocktail(cocktail)
+    private val _recentlyDeleted = MutableStateFlow<CocktailWithDetails?>(null)
+
+    /**
+     * Última receta borrada que aún se puede recuperar con "Deshacer" (con sus ingredientes,
+     * pasos y valoraciones). Su foto no se borra del móvil hasta [finishDelete].
+     */
+    val recentlyDeleted: StateFlow<CocktailWithDetails?> = _recentlyDeleted.asStateFlow()
+
+    /** Borra la receta guardando una copia para poder deshacerlo. */
+    suspend fun delete(cocktail: CocktailEntity) {
+        val snapshot = dao.getById(cocktail.id, cocktail.ownerId)
+        finishDelete() // la anterior ya no se puede deshacer
+        dao.deleteCocktail(cocktail)
+        _recentlyDeleted.value = snapshot
+    }
+
+    /** "Deshacer": vuelve a guardar la última receta borrada, con el mismo id. Devuelve la receta. */
+    suspend fun undoDelete(): CocktailWithDetails? {
+        val d = _recentlyDeleted.value ?: return null
+        _recentlyDeleted.value = null
+        db.withTransaction {
+            dao.insertCocktail(d.cocktail)
+            dao.insertIngredients(d.ingredients)
+            dao.insertSteps(d.steps)
+            dao.insertRatings(d.ratings)
+        }
+        return dao.getById(d.cocktail.id, d.cocktail.ownerId)
+    }
+
+    /** Ya no se puede deshacer: se borra la foto que la receta tenía copiada en el móvil. */
+    fun finishDelete() {
+        val d = _recentlyDeleted.value ?: return
+        _recentlyDeleted.value = null
+        ImageUtils.deleteLocal(d.cocktail.imageUri)
+    }
 
     suspend fun setFavorite(id: Long, favorite: Boolean) = dao.setFavorite(id, currentOwner(), favorite)
 
