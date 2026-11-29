@@ -71,10 +71,4 @@ class PermissionsTest {
         assertEquals(Role.CLIENTE, Role.from(""))
         assertEquals(Role.CLIENTE, Role.from("superadmin"))
     }
-
-    @Test
-    fun alRegistrarseNoSePuedeElegirAdmin() {
-        assertTrue(Role.ADMIN !in Role.selfAssignable)
-        assertEquals(listOf(Role.BARMAN, Role.CLIENTE), Role.selfAssignable)
-    }
 }

@@ -45,6 +45,8 @@ object Collections {
     const val SAVED = "saved"
     const val MEDIA = "media"
     const val REPORTS = "reports"
+    /** Solicitudes para ser Barman (#125): `barmanRequests/{uid}`, solo las ven su dueño y los Admins. */
+    const val BARMAN_REQUESTS = "barmanRequests"
     const val PRIVATE = "private"
     const val SETTINGS_DOC = "settings"
 }

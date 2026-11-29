@@ -39,10 +39,7 @@ class AuthRepository(
     val hasPasswordLogin: Boolean
         get() = auth.currentUser?.providerData?.any { it.providerId == EmailAuthProvider.PROVIDER_ID } == true
 
-    /**
-     * Mientras se crea el perfil al registrarse, [ensureProfile] no debe crearlo por su cuenta
-     * (lo haría como Comensal y podría pisar el rol elegido).
-     */
+    /** Mientras se crea el perfil al registrarse, [ensureProfile] no debe crearlo por su cuenta. */
     @Volatile
     private var creatingProfile = false
 
@@ -51,23 +48,23 @@ class AuthRepository(
         Unit
     }.mapError()
 
-    suspend fun register(name: String, email: String, password: String, role: Role): Result<Unit> = runCatching {
+    suspend fun register(name: String, email: String, password: String): Result<Unit> = runCatching {
         creatingProfile = true
         try {
             val result = auth.createUserWithEmailAndPassword(email.trim(), password).await()
             val user = requireNotNull(result.user)
             user.updateProfile(UserProfileChangeRequest.Builder().setDisplayName(name.trim()).build()).await()
-            createProfile(user.uid, name.trim(), email.trim(), role)
+            createProfile(user.uid, name.trim(), email.trim())
         } finally {
             creatingProfile = false
         }
     }.mapError()
 
     /**
-     * Entra (o crea la cuenta) con Google. Si es la primera vez, se crea el perfil con [role]
-     * y el nombre de la cuenta de Google.
+     * Entra (o crea la cuenta) con Google. Si es la primera vez, se crea el perfil (como Comensal)
+     * con el nombre de la cuenta de Google.
      */
-    suspend fun signInWithGoogle(idToken: String, role: Role): Result<Unit> = runCatching {
+    suspend fun signInWithGoogle(idToken: String): Result<Unit> = runCatching {
         creatingProfile = true
         try {
             val result = auth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null)).await()
@@ -76,7 +73,7 @@ class AuthRepository(
             if (!exists) {
                 val email = user.email.orEmpty()
                 val name = user.displayName?.takeIf { it.isNotBlank() } ?: email.substringBefore('@').ifBlank { Txt.get(R.string.user_fallback_name) }
-                createProfile(user.uid, name, email, role)
+                createProfile(user.uid, name, email)
             }
         } finally {
             creatingProfile = false
@@ -90,11 +87,15 @@ class AuthRepository(
         if (user.uid != uid) return
         val doc = db.collection(Collections.USERS).document(uid).get().await()
         if (!doc.exists()) {
-            createProfile(uid, user.displayName ?: user.email?.substringBefore('@') ?: Txt.get(R.string.user_fallback_name), user.email.orEmpty(), Role.CLIENTE)
+            createProfile(uid, user.displayName ?: user.email?.substringBefore('@') ?: Txt.get(R.string.user_fallback_name), user.email.orEmpty())
         }
     }
 
-    private suspend fun createProfile(uid: String, name: String, email: String, role: Role) {
+    /**
+     * Toda cuenta nueva empieza como Comensal (#125): el rol Barman lo da un Admin tras revisar
+     * una solicitud, y las reglas de Firestore no dejan crear el perfil con otro rol.
+     */
+    private suspend fun createProfile(uid: String, name: String, email: String) {
         // El email no va en el perfil público (lo leería cualquier usuario): se guarda aparte en emails/{uid}.
         // Si falla (p. ej. reglas aún sin publicar) no se bloquea el registro: se reintenta al entrar.
         if (email.isNotBlank()) {
@@ -103,8 +104,7 @@ class AuthRepository(
         db.collection(Collections.USERS).document(uid).set(
             mapOf(
                 "name" to name,
-                // Barman o Comensal. Admin solo lo puede dar otro Admin (lo impiden las reglas).
-                "role" to (if (role == Role.ADMIN) Role.CLIENTE else role).id,
+                "role" to Role.CLIENTE.id,
                 "banned" to false,
                 "bio" to "",
                 "createdAt" to FieldValue.serverTimestamp()

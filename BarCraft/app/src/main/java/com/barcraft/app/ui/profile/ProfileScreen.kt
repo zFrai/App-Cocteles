@@ -244,6 +244,13 @@ fun ProfileScreen(
                 }
             }
 
+            // ── Soy barman (#125): solicitud que revisa un Admin ──────
+            if (me != null && !me.isAdmin) item {
+                BarmanRequestSection(me, snackbar) { r ->
+                    vm.updateLinks(me.uid, me.links.copy(placeName = r.local, placeAddress = r.localAddress))
+                }
+            }
+
             // ── Mis publicaciones y Guardados ─────────────────────────
             if (me != null) item {
                 val savedVm = appViewModel(key = "saved_${me.uid}") { SavedPostsViewModel(it, me) }

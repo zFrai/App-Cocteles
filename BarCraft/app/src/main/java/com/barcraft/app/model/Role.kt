@@ -10,6 +10,8 @@ import com.barcraft.app.utils.Txt
  * - BARMAN: profesional. Crea recetas y publica en la comunidad.
  * - CLIENTE: comensal. Ve, valora, comenta y chatea. Puede usar la app sin cuenta.
  * - ADMIN: administra la app (roles, bloqueos y moderación).
+ *
+ * Al registrarse todo el mundo es CLIENTE. BARMAN lo da un Admin tras revisar una solicitud (#125).
  */
 enum class Role(val id: String, @StringRes val labelRes: Int, @StringRes val descriptionRes: Int) {
     BARMAN("barman", R.string.role_barman, R.string.role_barman_desc),
@@ -21,9 +23,6 @@ enum class Role(val id: String, @StringRes val labelRes: Int, @StringRes val des
     val description: String get() = Txt.get(descriptionRes)
 
     companion object {
-        /** Roles que se pueden elegir al registrarse (Admin solo lo da otro Admin). */
-        val selfAssignable = listOf(BARMAN, CLIENTE)
-
         fun from(id: String?): Role = when (id) {
             "admin" -> ADMIN
             "barman", "user" -> BARMAN // "user" era el rol de la versión 2
