@@ -35,6 +35,18 @@ Las cuentas nuevas creadas con Google desde **Iniciar sesión** son Comensal; de
 usan el rol elegido arriba. Como no tienen contraseña, el PIN olvidado se recupera eligiendo la misma
 cuenta de Google.
 
+### Recuperar la contraseña
+El enlace **¿Olvidaste tu contraseña?** de Iniciar sesión usa el correo que envía Firebase
+(`sendPasswordResetEmail`): es gratis y no necesita servidor ni claves dentro de la app.
+Para que el correo llegue en español:
+1. **Authentication > Plantillas** (Templates) > **Restablecimiento de contraseña** > lápiz.
+2. Abajo, **Idioma de la plantilla** > **Español** > Guardar. Puedes cambiar también el nombre del
+   remitente (p. ej. "BarCraft") y el asunto.
+3. Opcional: en **Authentication > Configuración > Protección de enumeración de correo** déjala activada:
+   así Firebase no dice si un email tiene cuenta (la app ya muestra siempre el mismo aviso).
+
+Las cuentas de Google no tienen contraseña de BarCraft: se cambia en la cuenta de Google.
+
 ### Iniciar sesión con huella
 No necesita nada en Firebase. Al entrar con email y contraseña, marca **Entrar con huella la próxima vez**:
 el acceso se guarda cifrado en el móvil con una clave del Android Keystore que solo se abre con la huella.
