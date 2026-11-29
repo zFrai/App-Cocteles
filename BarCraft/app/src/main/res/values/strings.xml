@@ -816,7 +816,6 @@
     <string name="favorite_remove">Quitar de Favoritos</string>
     <string name="msg_favorite_added">Añadido a Favoritos</string>
     <string name="msg_favorite_removed">Quitado de Favoritos</string>
-    <string name="msg_favorite_failed">No se pudo cambiar Favoritos</string>
     <string name="login_prompt_title">Inicia sesión para %1$s</string>
     <string name="login_prompt_message">Sin cuenta puedes mirar todo lo público, pero para interactuar necesitas iniciar sesión.</string>
     <string name="login_action_favorites">guardar en Favoritos</string>
