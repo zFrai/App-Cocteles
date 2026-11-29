@@ -285,9 +285,11 @@ fun CocktailImage(
                 loading = { placeholder() },
                 error = { placeholder() },
                 success = {
+                    // Dentro de Box no se puede usar el scope de Coil sin nombrarlo (Kotlin 2: DslMarker).
+                    val image = this
                     Box(Modifier.fillMaxSize().background(cocktailImageGradient())) {
-                        BlurredBackdrop(painter)
-                        SubcomposeAsyncImageContent(Modifier.fillMaxSize())
+                        BlurredBackdrop(image.painter)
+                        image.SubcomposeAsyncImageContent(Modifier.fillMaxSize())
                     }
                 }
             )
