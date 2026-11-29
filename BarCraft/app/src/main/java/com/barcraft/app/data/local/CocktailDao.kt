@@ -65,6 +65,10 @@ interface CocktailDao {
     @Insert
     suspend fun insertRating(rating: RatingEntity)
 
+    /** Para "Deshacer" al borrar: vuelven con sus ids originales. */
+    @Insert
+    suspend fun insertRatings(list: List<RatingEntity>)
+
     @Query("DELETE FROM ratings WHERE id = :ratingId")
     suspend fun deleteRating(ratingId: Long)
 
