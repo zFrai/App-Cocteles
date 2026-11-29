@@ -56,6 +56,10 @@ android {
     sourceSets {
         getByName("androidTest").assets.srcDir("$projectDir/schemas")
     }
+    testOptions {
+        // Robolectric necesita los recursos de Android en los tests unitarios.
+        unitTests.isIncludeAndroidResources = true
+    }
     buildFeatures {
         compose = true
         buildConfig = true
@@ -87,6 +91,11 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     // Tests unitarios (se ejecutan en el PC, sin móvil): ./gradlew testDebugUnitTest
     testImplementation(libs.junit)
+    // Robolectric: Room y SharedPreferences en tests unitarios, sin emulador
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 
     androidTestImplementation(libs.androidx.room.testing)
     androidTestImplementation(libs.androidx.test.ext.junit)
