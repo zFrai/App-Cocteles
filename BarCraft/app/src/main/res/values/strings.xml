@@ -554,6 +554,11 @@
     <string name="profile_photo_title">Foto de perfil</string>
     <string name="profile_photo_change">Cambiar foto de perfil</string>
     <string name="profile_photo_remove">Quitar foto</string>
+    <!-- Recortar la foto de perfil -->
+    <string name="avatar_crop_title">Ajusta tu foto</string>
+    <string name="avatar_crop_hint">Mueve la foto con el dedo y haz zoom con dos dedos. Lo que queda dentro del círculo es lo que se verá en tu perfil.</string>
+    <string name="avatar_crop_use">Usar foto</string>
+    <string name="avatar_crop_failed">No se pudo abrir la foto. Prueba con otra.</string>
     <string name="avatar_photo_of">Foto de %1$s</string>
     <string name="profile_where_to_find_me">Dónde encontrarme</string>
     <string name="profile_guest_mode">Modo sin cuenta: solo recetas en este móvil.</string>

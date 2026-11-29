@@ -3,13 +3,12 @@ package com.barcraft.app.repository
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import com.barcraft.app.data.remote.Collections
+import com.barcraft.app.utils.ImageUtils
 import com.google.firebase.firestore.Blob
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -30,6 +29,12 @@ import java.io.File
  *
  * No usa Firebase Storage porque desde 2024 exige el plan de pago.
  */
+/**
+ * Zona elegida de la foto de perfil, en fracciones de la foto ya orientada:
+ * [left] y [side] respecto al ancho, [top] respecto al alto. Así vale para cualquier resolución.
+ */
+data class AvatarCrop(val left: Float, val top: Float, val side: Float)
+
 class MediaRepository(private val db: FirebaseFirestore, context: Context) {
 
     private val appContext = context.applicationContext
@@ -46,12 +51,23 @@ class MediaRepository(private val db: FirebaseFirestore, context: Context) {
         return upload(ownerUid, bytes, "image/jpeg")
     }
 
-    /** Foto de perfil: se recorta en cuadrado por el centro (se ve en círculo) y se reduce a [AVATAR_SIDE] px. */
-    suspend fun uploadAvatar(ownerUid: String, source: Uri): String {
+    /**
+     * Foto de perfil: se recorta el cuadrado [crop] que eligió el usuario (se ve en círculo) o, si no
+     * llega, el del centro. Después se reduce a [AVATAR_SIDE] px.
+     */
+    suspend fun uploadAvatar(ownerUid: String, source: Uri, crop: AvatarCrop? = null): String {
         val bytes = withContext(Dispatchers.Default) {
             val full = decode(source, AVATAR_SOURCE_SIDE)
-            val side = minOf(full.width, full.height)
-            val square = Bitmap.createBitmap(full, (full.width - side) / 2, (full.height - side) / 2, side, side)
+            val maxSide = minOf(full.width, full.height)
+            val side = crop?.let { (it.side * full.width).toInt() }?.coerceIn(1, maxSide) ?: maxSide
+            val x = crop?.let { (it.left * full.width).toInt() } ?: ((full.width - side) / 2)
+            val y = crop?.let { (it.top * full.height).toInt() } ?: ((full.height - side) / 2)
+            val square = Bitmap.createBitmap(
+                full,
+                x.coerceIn(0, full.width - side),
+                y.coerceIn(0, full.height - side),
+                side, side
+            )
             val scaled = if (side > AVATAR_SIDE) Bitmap.createScaledBitmap(square, AVATAR_SIDE, AVATAR_SIDE, true) else square
             ByteArrayOutputStream().also { scaled.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
         }
@@ -161,25 +177,7 @@ class MediaRepository(private val db: FirebaseFirestore, context: Context) {
         return Bitmap.createScaledBitmap(this, (width * scale).toInt(), (height * scale).toInt(), true)
     }
 
-    private fun decode(source: Uri, maxSide: Int): Bitmap {
-        val resolver = appContext.contentResolver
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, source)) { decoder, info, _ ->
-                val size = info.size
-                val scale = maxSide.toFloat() / maxOf(size.width, size.height)
-                if (scale < 1f) decoder.setTargetSize((size.width * scale).toInt(), (size.height * scale).toInt())
-                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            }
-        } else {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            resolver.openInputStream(source)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-            var sample = 1
-            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
-            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-            resolver.openInputStream(source)?.use { BitmapFactory.decodeStream(it, null, opts) }
-                ?: error("No se pudo leer la imagen")
-        }
-    }
+    private fun decode(source: Uri, maxSide: Int): Bitmap = ImageUtils.decodeOriented(appContext, source, maxSide)
 
     companion object {
         /** Límite de un documento de Firestore (1 MiB) con margen. */

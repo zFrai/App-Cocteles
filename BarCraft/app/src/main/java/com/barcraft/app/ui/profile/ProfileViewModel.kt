@@ -8,6 +8,7 @@ import com.barcraft.app.R
 import com.barcraft.app.model.NotificationPrefs
 import com.barcraft.app.model.ProfileLinks
 import com.barcraft.app.model.UserProfile
+import com.barcraft.app.repository.AvatarCrop
 import com.barcraft.app.ui.social.launchSafely
 import com.barcraft.app.ui.theme.AppTheme
 import com.barcraft.app.utils.Txt
@@ -42,15 +43,15 @@ class ProfileViewModel(private val container: AppContainer) : ViewModel() {
     private val _uploadingPhoto = MutableStateFlow(false)
     val uploadingPhoto: StateFlow<Boolean> = _uploadingPhoto
 
-    /** Sube la foto elegida, la pone en el perfil y borra la anterior. */
-    fun setPhoto(me: UserProfile, source: Uri) {
+    /** Sube la foto elegida (con el recorte [crop]), la pone en el perfil y borra la anterior. */
+    fun setPhoto(me: UserProfile, source: Uri, crop: AvatarCrop? = null) {
         if (_uploadingPhoto.value) return
         _uploadingPhoto.value = true
         viewModelScope.launch {
             val media = container.mediaRepository
             var newId: String? = null
             runCatching {
-                val id = media.uploadAvatar(me.uid, source).also { newId = it }
+                val id = media.uploadAvatar(me.uid, source, crop).also { newId = it }
                 container.userRepository.setPhoto(me.uid, id)
                 container.avatarCache.set(me.uid, id)
                 if (me.photoId.isNotBlank() && me.photoId != id) media.delete(me.photoId)
