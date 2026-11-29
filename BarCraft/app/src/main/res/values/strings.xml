@@ -273,6 +273,10 @@
     <!-- ===== Recetas: editor ===== -->
     <string name="editor_title_edit">Editar cóctel</string>
     <string name="editor_title_new">Nuevo cóctel</string>
+    <string name="editor_discard_title">¿Descartar cambios?</string>
+    <string name="editor_discard_message">Los cambios que no has guardado se perderán.</string>
+    <string name="editor_discard_confirm">Descartar</string>
+    <string name="editor_discard_keep_editing">Seguir editando</string>
     <string name="action_save">Guardar</string>
     <string name="editor_choose_photo">Elegir foto</string>
     <string name="editor_change_photo">Cambiar foto</string>

@@ -134,6 +134,13 @@ class CocktailEditorViewModel(
     private val _loading = MutableStateFlow(cocktailId > 0)
     val loading: StateFlow<Boolean> = _loading.asStateFlow()
 
+    /** Cómo estaba el cóctel al abrir el editor, para saber si hay cambios sin guardar. */
+    private val original = MutableStateFlow(CocktailDraft())
+
+    /** ¿Hay cambios sin guardar? Al salir con cambios se pregunta "¿Descartar cambios?". */
+    val hasChanges: StateFlow<Boolean> = combine(_draft, original) { d, o -> d != o }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     private val _errors = MutableSharedFlow<String>()
     val errors: SharedFlow<String> = _errors
 
@@ -168,6 +175,7 @@ class CocktailEditorViewModel(
                     ingredients = d.sortedIngredients.map { IngredientDraft(it.name, it.amount, it.type) },
                     steps = d.sortedSteps.map { it.instruction }
                 )
+                original.value = _draft.value
                 if (ImageUtils.isRemote(c.imageUri)) _imageUrlInput.value = c.imageUri
             }
             _loading.value = false
@@ -233,6 +241,13 @@ class CocktailEditorViewModel(
     fun pickImage(context: Context, uri: Uri) = viewModelScope.launch {
         val stored = ImageUtils.copyToAppStorage(context, uri)
         if (stored == null) _errors.emit(Txt.get(R.string.editor_error_copy_image)) else update { copy(imageUri = stored) }
+    }
+
+    /** Se sale sin guardar: se borra la foto copiada a la app si no es la que ya tenía el cóctel. */
+    fun discard() {
+        val image = _draft.value.imageUri
+        if (image != original.value.imageUri) ImageUtils.deleteLocal(image)
+        _draft.value = original.value
     }
 
     fun save(onSaved: (Long) -> Unit) = viewModelScope.launch {
