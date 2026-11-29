@@ -170,6 +170,32 @@ private fun SharedRecipeListContent(recipes: List<SharedRecipe>?, onOpen: (Share
 //  Detalle de una receta compartida
 // ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Borrador para guardar una receta de otra persona en "Mis recetas": Privada, en el móvil y con el
+ * crédito del autor al final de la descripción (Comunidad y chat, #114).
+ */
+fun SharedRecipe.toPrivateCopy(): CocktailDraft = CocktailDraft(
+    name = name,
+    description = buildString {
+        append(description)
+        if (isNotEmpty()) append("\n\n")
+        append(
+            if (authorHandle.isNotBlank()) Txt.get(R.string.shared_copy_credit_handle, authorName, authorHandle)
+            else Txt.get(R.string.shared_copy_credit, authorName)
+        )
+    },
+    imageUri = imageUrl,
+    category = category,
+    difficulty = difficulty,
+    prepTimeMinutes = prepTimeMinutes,
+    hasSmoke = hasSmoke,
+    hasGarnish = garnishDescription.isNotBlank(),
+    garnishDescription = garnishDescription,
+    visibility = RecipeVisibility.PRIVATE.id,
+    ingredients = ingredients.map { IngredientDraft(it.name, it.amount, it.type) },
+    steps = steps
+)
+
 class SharedRecipeViewModel(
     private val container: AppContainer,
     authorId: String,
@@ -190,29 +216,7 @@ class SharedRecipeViewModel(
 
     /** Copia la receta a "Mis recetas" (en el móvil, como Privada). */
     fun saveCopy(r: SharedRecipe) = launchSafely(_messages, Txt.get(R.string.msg_recipe_save_failed)) {
-        container.cocktailRepository.save(
-            CocktailDraft(
-                name = r.name,
-                description = buildString {
-                    append(r.description)
-                    if (isNotEmpty()) append("\n\n")
-                    append(
-                        if (r.authorHandle.isNotBlank()) Txt.get(R.string.shared_copy_credit_handle, r.authorName, r.authorHandle)
-                        else Txt.get(R.string.shared_copy_credit, r.authorName)
-                    )
-                },
-                imageUri = r.imageUrl,
-                category = r.category,
-                difficulty = r.difficulty,
-                prepTimeMinutes = r.prepTimeMinutes,
-                hasSmoke = r.hasSmoke,
-                hasGarnish = r.garnishDescription.isNotBlank(),
-                garnishDescription = r.garnishDescription,
-                visibility = RecipeVisibility.PRIVATE.id,
-                ingredients = r.ingredients.map { IngredientDraft(it.name, it.amount, it.type) },
-                steps = r.steps
-            )
-        )
+        container.cocktailRepository.save(r.toPrivateCopy())
         _messages.emit(Txt.get(R.string.msg_recipe_saved))
     }
 }

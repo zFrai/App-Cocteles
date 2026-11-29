@@ -22,7 +22,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.LocalBar
+import androidx.compose.material.icons.outlined.SaveAlt
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -32,6 +34,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,6 +54,7 @@ import com.barcraft.app.R
 import com.barcraft.app.model.ChatMessage
 import com.barcraft.app.model.ChatRoom
 import com.barcraft.app.model.MessageType
+import com.barcraft.app.model.Permissions
 import com.barcraft.app.model.SharedRecipe
 import com.barcraft.app.model.UserProfile
 import com.barcraft.app.repository.OutgoingMessage
@@ -61,6 +65,7 @@ import com.barcraft.app.ui.components.LoadingBox
 import com.barcraft.app.ui.components.UserAvatar
 import com.barcraft.app.ui.navigation.LocalAppSession
 import com.barcraft.app.ui.social.SharedRecipeDetails
+import com.barcraft.app.ui.social.toPrivateCopy
 import com.barcraft.app.utils.Txt
 import com.barcraft.app.utils.appViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -169,7 +174,7 @@ fun RecipeChatPickerScreen(onBack: () -> Unit, onSent: (roomId: String) -> Unit,
 
 /** Tarjeta de receta dentro de una burbuja de chat. */
 @Composable
-fun RecipeMessageCard(recipe: SharedRecipe) {
+fun RecipeMessageCard(recipe: SharedRecipe, onSave: (() -> Unit)? = null) {
     // El toque lo recoge la burbuja (así la pulsación larga para reaccionar sigue funcionando).
     Column(
         Modifier.width(240.dp).padding(6.dp),
@@ -188,11 +193,41 @@ fun RecipeMessageCard(recipe: SharedRecipe) {
             stringResource(R.string.recipe_message_by, recipe.authorName),
             style = MaterialTheme.typography.labelMedium
         )
-        Text(stringResource(R.string.recipe_message_open), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.recipe_message_open),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f)
+            )
+            // Guardar en "Mis recetas" (#114): solo quien la recibe.
+            if (onSave != null) TextButton(onClick = onSave) {
+                Icon(Icons.Outlined.SaveAlt, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(stringResource(R.string.recipe_message_save))
+            }
+        }
     }
 }
 
-class ChatRecipeViewModel(container: AppContainer, roomId: String, messageId: String) : ViewModel() {
+/**
+ * Guarda en "Mis recetas" una receta recibida por chat (#114). Si ya se guardó antes (aunque llegara
+ * en otro mensaje) avisa en vez de duplicarla.
+ */
+suspend fun saveReceivedRecipe(container: AppContainer, me: UserProfile, recipe: SharedRecipe): String {
+    val saved = container.savedChatRecipes
+    if (saved.isSaved(me.uid, recipe.authorId, recipe.id)) return Txt.get(R.string.msg_recipe_already_saved)
+    container.cocktailRepository.save(recipe.toPrivateCopy())
+    saved.markSaved(me.uid, recipe.authorId, recipe.id)
+    return Txt.get(R.string.msg_recipe_saved)
+}
+
+class ChatRecipeViewModel(
+    private val container: AppContainer,
+    roomId: String,
+    messageId: String,
+    private val me: UserProfile
+) : ViewModel() {
     /** null = cargando; Result.failure = el mensaje se ha borrado. */
     val message: StateFlow<Result<ChatMessage>?> =
         container.chatRepository.observeMessage(roomId, messageId)
@@ -201,17 +236,42 @@ class ChatRecipeViewModel(container: AppContainer, roomId: String, messageId: St
             }
             .onStart { emit(null) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val _messages = MutableSharedFlow<String>()
+    val messages: SharedFlow<String> = _messages
+
+    fun save(recipe: SharedRecipe) = viewModelScope.launch {
+        _messages.emit(
+            runCatching { saveReceivedRecipe(container, me, recipe) }
+                .getOrElse { Txt.get(R.string.msg_recipe_save_failed) }
+        )
+    }
 }
 
 /** Receta completa recibida (o enviada) en un chat. */
 @Composable
 fun ChatRecipeScreen(roomId: String, messageId: String, onBack: () -> Unit) {
-    val vm = appViewModel(key = "chat_recipe_${roomId}_$messageId") { ChatRecipeViewModel(it, roomId, messageId) }
+    val session = LocalAppSession.current
+    val me = session.profile ?: return
+    val vm = appViewModel(key = "chat_recipe_${roomId}_$messageId") { ChatRecipeViewModel(it, roomId, messageId, me) }
     val state by vm.message.collectAsStateWithLifecycle()
-    val recipe = state?.getOrNull()?.recipe
+    val message = state?.getOrNull()
+    val recipe = message?.recipe
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
+    // Solo quien la recibe, y solo si puede tener recetas (Barman y Admin).
+    val canSave = message != null && message.senderId != me.uid && Permissions.canCreateRecipes(session.role)
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
+        snackbarHost = { SnackbarHost(snackbar) },
+        floatingActionButton = {
+            if (canSave && recipe != null) ExtendedFloatingActionButton(
+                onClick = { vm.save(recipe) },
+                icon = { Icon(Icons.Outlined.SaveAlt, null) },
+                text = { FitText(stringResource(R.string.shared_save_copy)) }
+            )
+        },
         topBar = {
             TopAppBar(
                 title = { FitText(recipe?.name ?: stringResource(R.string.shared_recipe_fallback)) },

@@ -85,6 +85,8 @@
     <string name="recipe_message_by">Receta de %1$s</string>
     <string name="recipe_message_open">Ver receta</string>
     <string name="recipe_message_deleted">Este mensaje se ha borrado.</string>
+    <string name="recipe_message_save">Guardar</string>
+    <string name="msg_recipe_already_saved">Ya la guardaste en tus recetas</string>
     <!-- Fechas relativas -->
     <string name="time_now">ahora</string>
     <plurals name="time_minutes_ago">

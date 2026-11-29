@@ -41,6 +41,11 @@ object Permissions {
     fun canComment(role: Role?): Boolean = role != null
     fun canModerate(role: Role?): Boolean = role == Role.ADMIN
     fun canManageUsers(role: Role?): Boolean = role == Role.ADMIN
+    /**
+     * Crear o guardar recetas propias. Solo Barman y Admin (decisión de 29-11-2026): los comensales,
+     * con cuenta o sin ella, no tienen recetas (la #123 quita su pestaña Recetas).
+     */
+    fun canCreateRecipes(role: Role?): Boolean = role == Role.BARMAN || role == Role.ADMIN
     /** Borrar valoraciones de un cóctel. Invitados y comensales solo pueden añadirlas. */
     fun canDeleteRatings(role: Role?): Boolean = role == Role.BARMAN || role == Role.ADMIN
 }

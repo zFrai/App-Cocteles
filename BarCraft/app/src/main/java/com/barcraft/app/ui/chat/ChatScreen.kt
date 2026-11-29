@@ -85,6 +85,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.barcraft.app.model.ChatMessage
 import com.barcraft.app.model.MessageType
+import com.barcraft.app.model.Permissions
 import com.barcraft.app.model.REACTION_EMOJIS
 import com.barcraft.app.model.ReportReason
 import com.barcraft.app.ui.components.AudioPlayer
@@ -127,6 +128,9 @@ fun ChatScreen(roomId: String, onBack: () -> Unit, onOpenRecipe: (messageId: Str
     }
 
     LaunchedEffect(Unit) { vm.errors.collect { snackbar.showSnackbar(it) } }
+
+    // Guardar recetas recibidas (#114): solo Barman y Admin tienen "Mis recetas".
+    val canSaveRecipes = Permissions.canCreateRecipes(me.role)
 
     val r = room
     val otherName = r?.otherName(me.uid).orEmpty()
@@ -231,7 +235,8 @@ fun ChatScreen(roomId: String, onBack: () -> Unit, onOpenRecipe: (messageId: Str
                         onLongPress = { selected = msg },
                         onReactionTap = { emoji -> vm.react(msg, emoji) },
                         onOpenImage = { viewer = it },
-                        onOpenRecipe = { onOpenRecipe(msg.id) }
+                        onOpenRecipe = { onOpenRecipe(msg.id) },
+                        onSaveRecipe = if (canSaveRecipes && msg.senderId != me.uid) ({ vm.saveRecipe(msg) }) else null
                     )
                 }
             }
@@ -392,7 +397,8 @@ private fun MessageItem(
     onLongPress: () -> Unit,
     onReactionTap: (String) -> Unit,
     onOpenImage: (String) -> Unit,
-    onOpenRecipe: () -> Unit
+    onOpenRecipe: () -> Unit,
+    onSaveRecipe: (() -> Unit)? = null
 ) {
     val shape = if (mine) RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp) else RoundedCornerShape(18.dp, 18.dp, 18.dp, 4.dp)
     val bubbleColor = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
@@ -430,7 +436,7 @@ private fun MessageItem(
                             modifier = Modifier.size(width = 220.dp, height = 180.dp).clip(RoundedCornerShape(14.dp))
                         )
                         MessageType.AUDIO -> AudioPlayer(message.mediaId, message.durationMs)
-                        MessageType.RECIPE -> message.recipe?.let { RecipeMessageCard(it) }
+                        MessageType.RECIPE -> message.recipe?.let { RecipeMessageCard(it, onSave = onSaveRecipe) }
                             ?: Text(message.preview, style = MaterialTheme.typography.bodyLarge)
                         else -> Text(message.text, style = MaterialTheme.typography.bodyLarge)
                     }

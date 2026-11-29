@@ -4,6 +4,7 @@ import android.content.Context
 import com.barcraft.app.data.local.AppDatabase
 import com.barcraft.app.data.local.BiometricCredentialStore
 import com.barcraft.app.data.local.LockStore
+import com.barcraft.app.data.local.SavedChatRecipes
 import com.barcraft.app.data.local.SettingsStore
 import com.barcraft.app.data.remote.FirebaseProvider
 import com.barcraft.app.repository.AuthRepository
@@ -37,6 +38,7 @@ class AppContainer(context: Context) {
     val firebaseEnabled: Boolean = FirebaseProvider.isConfigured(appContext)
 
     val settings = SettingsStore(appContext)
+    val savedChatRecipes = SavedChatRecipes(appContext)
     val lockStore = LockStore(appContext)
     val biometricLogin = BiometricCredentialStore(appContext)
     val appLock = AppLockController()
