@@ -53,6 +53,7 @@ import com.barcraft.app.ui.social.FeedScreen
 import com.barcraft.app.ui.social.PostDetailScreen
 import com.barcraft.app.ui.social.SharedRecipeScreen
 import com.barcraft.app.utils.IncomingShare
+import com.barcraft.app.notifications.NotificationRoute
 import com.barcraft.app.utils.appViewModel
 
 /** Punto de entrada de la interfaz: decide entre login, bloqueo o la app. */
@@ -139,6 +140,13 @@ private fun AppNavHost(
     val shared by IncomingShare.pending.collectAsStateWithLifecycle()
     LaunchedEffect(shared) {
         if (shared != null) nav.navigate(Routes.editor()) { launchSingleTop = true }
+    }
+    // Al tocar una notificación se abre su chat, perfil o publicación (#115). Solo con cuenta.
+    val fromNotification by NotificationRoute.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(fromNotification, session.profile?.uid) {
+        if (fromNotification != null && session.profile != null) {
+            NotificationRoute.consume()?.let { nav.navigate(it) { launchSingleTop = true } }
+        }
     }
     // Enviar una receta por chat (#113): solo con cuenta, porque el chat la necesita.
     val sendByChat: ((SharedRecipe) -> Unit)? = if (session.profile == null) null else { recipe ->

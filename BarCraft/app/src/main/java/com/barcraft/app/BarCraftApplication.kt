@@ -17,6 +17,8 @@ class BarCraftApplication : Application(), ImageLoaderFactory {
         Txt.init(this)
         container = AppContainer(this)
         container.appLock.start()
+        // Avisos de mensajes, seguidores y comentarios mientras la app está viva (#115).
+        if (container.firebaseEnabled) container.notificationWatcher.start()
     }
 
     /** Cargador de imágenes con soporte para GIFs animados (GIPHY). */

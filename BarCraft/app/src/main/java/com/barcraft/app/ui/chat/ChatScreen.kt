@@ -64,6 +64,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import com.barcraft.app.notifications.NotificationRoute
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -112,6 +114,13 @@ fun ChatScreen(
     val me = LocalAppSession.current.profile ?: return
     val context = LocalContext.current
     val vm = appViewModel(key = "room_$roomId") { ChatRoomViewModel(it, roomId, me) }
+    // Mientras el chat está abierto no se avisa de sus mensajes, y se quita su notificación (#115).
+    val notifier = appContainer().notifier
+    DisposableEffect(roomId) {
+        NotificationRoute.openRoomId = roomId
+        notifier.clearChat(roomId)
+        onDispose { if (NotificationRoute.openRoomId == roomId) NotificationRoute.openRoomId = null }
+    }
     val room by vm.room.collectAsStateWithLifecycle()
     val messages by vm.messages.collectAsStateWithLifecycle()
     val uploading by vm.uploading.collectAsStateWithLifecycle()

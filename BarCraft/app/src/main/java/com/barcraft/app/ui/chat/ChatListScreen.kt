@@ -40,6 +40,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import com.barcraft.app.notifications.AskNotificationPermissionOnce
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -71,6 +72,7 @@ fun ChatListScreen(
     val me = session.profile
     val snackbar = remember { SnackbarHostState() }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    if (me != null) AskNotificationPermissionOnce()
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
