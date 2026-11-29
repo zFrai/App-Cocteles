@@ -65,6 +65,7 @@ import com.barcraft.app.model.BarmanRequestRules
 import com.barcraft.app.model.Post
 import com.barcraft.app.model.Report
 import com.barcraft.app.model.ReportStatus
+import com.barcraft.app.model.ReportTarget
 import com.barcraft.app.model.Role
 import com.barcraft.app.model.UserProfile
 import com.barcraft.app.ui.components.EmptyState
@@ -77,7 +78,12 @@ import com.barcraft.app.utils.DateUtils
 import com.barcraft.app.utils.appViewModel
 
 @Composable
-fun AdminScreen(onOpenPost: (String) -> Unit, onBack: () -> Unit) {
+fun AdminScreen(
+    onOpenPost: (String) -> Unit,
+    onBack: () -> Unit,
+    onOpenUser: (String) -> Unit = {},
+    onOpenRecipe: (authorId: String, recipeId: String) -> Unit = { _, _ -> }
+) {
     val me = LocalAppSession.current.profile ?: return
     val vm = appViewModel { AdminViewModel(it.userRepository, it.socialRepository, it.reportRepository, it.barmanRequestRepository, me.uid) }
     val openReports by vm.openReports.collectAsStateWithLifecycle()
@@ -183,7 +189,15 @@ fun AdminScreen(onOpenPost: (String) -> Unit, onBack: () -> Unit) {
                                 reportedIsBanned = list.firstOrNull { it.uid == report.reportedId }?.banned == true,
                                 onResolve = { vm.closeReport(report, ReportStatus.RESOLVED) },
                                 onDismiss = { vm.closeReport(report, ReportStatus.DISMISSED) },
-                                onBan = { reportToBan = report }
+                                onBan = { reportToBan = report },
+                                onOpenTarget = when (report.target) {
+                                    ReportTarget.USER -> ({ onOpenUser(report.reportedId) })
+                                    ReportTarget.POST -> ({ onOpenPost(report.targetId) })
+                                    ReportTarget.COMMENT -> ({ onOpenPost(report.postId) })
+                                    ReportTarget.RECIPE -> ({ onOpenRecipe(report.reportedId, report.targetId) })
+                                    // Los mensajes están en un chat privado: se ve la copia guardada.
+                                    ReportTarget.MESSAGE -> null
+                                }
                             )
                         }
                     }
@@ -299,7 +313,8 @@ private fun ReportRow(
     reportedIsBanned: Boolean,
     onResolve: () -> Unit,
     onDismiss: () -> Unit,
-    onBan: () -> Unit
+    onBan: () -> Unit,
+    onOpenTarget: (() -> Unit)? = null
 ) {
     Surface(
         shape = MaterialTheme.shapes.medium,
@@ -313,7 +328,7 @@ private fun ReportRow(
                 Column(Modifier.weight(1f)) {
                     Text(report.reportedName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        stringResource(report.reason.labelRes),
+                        stringResource(report.target.labelRes) + " · " + stringResource(report.reason.labelRes),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.error
                     )
@@ -344,6 +359,9 @@ private fun ReportRow(
                 modifier = Modifier.padding(top = 6.dp)
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                if (onOpenTarget != null) TextButton(onClick = onOpenTarget, modifier = Modifier.weight(1f, fill = false)) {
+                    FitText(stringResource(R.string.admin_view))
+                }
                 // weight(fill = false): cada botón ocupa lo que necesita y solo encoge si no caben.
                 TextButton(onClick = onDismiss, modifier = Modifier.weight(1f, fill = false)) { FitText(stringResource(R.string.admin_dismiss)) }
                 TextButton(onClick = onResolve, modifier = Modifier.weight(1f, fill = false)) { FitText(stringResource(R.string.admin_resolve)) }

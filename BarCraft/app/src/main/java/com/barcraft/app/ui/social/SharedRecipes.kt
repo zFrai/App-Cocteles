@@ -5,6 +5,9 @@ package com.barcraft.app.ui.social
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.barcraft.app.R
+import com.barcraft.app.model.ReportSubject
+import com.barcraft.app.model.ReportTarget
+import androidx.compose.material.icons.outlined.Flag
 import com.barcraft.app.ui.components.FitText
 import com.barcraft.app.ui.components.rememberLoginPrompt
 import androidx.compose.foundation.clickable
@@ -253,6 +256,7 @@ fun SharedRecipeScreen(
     LaunchedEffect(Unit) { favoriteVm.messages.collect { snackbar.showSnackbar(it) } }
     val askLogin = rememberLoginPrompt(onLogin)
     val favoritesAction = stringResource(R.string.login_action_favorites)
+    val report = rememberContentReport(snackbar, onLogin)
     val ratingVm = appViewModel(key = "rating_${authorId}_${recipeId}_${me?.uid}") {
         RecipeRatingViewModel(it, authorId, recipeId, me)
     }
@@ -272,6 +276,10 @@ fun SharedRecipeScreen(
                     if (recipe != null && onSendByChat != null) IconButton(onClick = { onSendByChat(recipe) }) {
                         Icon(Icons.AutoMirrored.Outlined.Send, stringResource(R.string.recipe_send_by_chat))
                     }
+                    // Denunciar la receta (#116); las propias no.
+                    if (recipe != null && recipe.authorId != me?.uid) IconButton(onClick = {
+                        report(ReportSubject(ReportTarget.RECIPE, recipe.id, recipe.authorId, recipe.authorName, preview = recipe.name))
+                    }) { Icon(Icons.Outlined.Flag, stringResource(R.string.report_title_recipe)) }
                 }
             )
         },

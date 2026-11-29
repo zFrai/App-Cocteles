@@ -351,7 +351,9 @@ private fun AppNavHost(
         composable(Routes.ADMIN) {
             if (session.isAdmin) AdminScreen(
                 onOpenPost = { nav.navigate(Routes.post(it)) },
-                onBack = { nav.popBackStack() }
+                onBack = { nav.popBackStack() },
+                onOpenUser = { nav.navigate(Routes.user(it)) },
+                onOpenRecipe = { authorId, recipeId -> nav.navigate(Routes.sharedRecipe(authorId, recipeId)) }
             )
         }
     }

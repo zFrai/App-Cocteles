@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
@@ -49,6 +50,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barcraft.app.model.Comment
+import com.barcraft.app.model.ReportSubject
+import com.barcraft.app.model.ReportTarget
 import com.barcraft.app.ui.components.LoadingBox
 import com.barcraft.app.ui.components.rememberLoginPrompt
 import com.barcraft.app.ui.components.UserAvatar
@@ -67,6 +70,7 @@ fun PostDetailScreen(postId: String, onBack: () -> Unit, onLogin: () -> Unit = {
     val post by vm.post.collectAsStateWithLifecycle()
     val comments by vm.comments.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    val report = rememberContentReport(snackbar, onLogin)
     var text by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
@@ -121,7 +125,8 @@ fun PostDetailScreen(postId: String, onBack: () -> Unit, onLogin: () -> Unit = {
                     onLike = { if (me == null) askLogin(likeAction) else vm.toggleLike(me.uid) },
                     onDelete = { vm.deletePost(onBack) },
                     onMessage = null,
-                    expandedText = true
+                    expandedText = true,
+                    onReport = { report(p.reportSubject()) }
                 )
                 Spacer(Modifier.padding(8.dp))
                 Text(stringResource(R.string.post_comments_count, comments.size), style = MaterialTheme.typography.titleSmall)
@@ -139,7 +144,15 @@ fun PostDetailScreen(postId: String, onBack: () -> Unit, onLogin: () -> Unit = {
                 CommentRow(
                     comment = c,
                     canDelete = (me != null && c.authorId == me.uid) || session.isAdmin,
-                    onDelete = { vm.deleteComment(c) }
+                    onDelete = { vm.deleteComment(c) },
+                    onReport = if (c.authorId != me?.uid) ({
+                        report(
+                            ReportSubject(
+                                ReportTarget.COMMENT, c.id, c.authorId, c.authorName,
+                                postId = postId, preview = c.text
+                            )
+                        )
+                    }) else null
                 )
             }
         }
@@ -147,7 +160,7 @@ fun PostDetailScreen(postId: String, onBack: () -> Unit, onLogin: () -> Unit = {
 }
 
 @Composable
-private fun CommentRow(comment: Comment, canDelete: Boolean, onDelete: () -> Unit) {
+private fun CommentRow(comment: Comment, canDelete: Boolean, onDelete: () -> Unit, onReport: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         UserAvatar(comment.authorName, size = 34.dp, uid = comment.authorId)
         Spacer(Modifier.width(10.dp))
@@ -165,6 +178,9 @@ private fun CommentRow(comment: Comment, canDelete: Boolean, onDelete: () -> Uni
         }
         if (canDelete) IconButton(onClick = onDelete) {
             Icon(Icons.Outlined.Delete, stringResource(R.string.post_delete_comment), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (onReport != null) IconButton(onClick = onReport) {
+            Icon(Icons.Outlined.Flag, stringResource(R.string.report_title_comment), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
