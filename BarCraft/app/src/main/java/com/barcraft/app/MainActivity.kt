@@ -27,10 +27,7 @@ class MainActivity : FragmentActivity() {
         NotificationRoute.offer(intent)
 
         setContent {
-            val chosenTheme by container.settings.theme.collectAsStateWithLifecycle()
-            val roleTheme by container.settings.roleTheme.collectAsStateWithLifecycle()
-            // El tema del rol (Noche para comensales) manda sobre el elegido en Perfil.
-            val theme = roleTheme ?: chosenTheme
+            val theme by container.settings.theme.collectAsStateWithLifecycle()
 
             // Iconos de la barra de estado legibles en temas claros y oscuros.
             DisposableEffect(theme) {

@@ -11,8 +11,8 @@ import com.barcraft.app.R
 import com.barcraft.app.utils.Txt
 
 /**
- * Temas visuales que el usuario puede elegir en Perfil.
- * [NOCHE] no se elige: es el tema fijo de los comensales (#124) y no sale en el selector.
+ * Temas visuales que cualquier usuario puede elegir en Perfil.
+ * [NOCHE] solo tiene versión oscura.
  */
 enum class AppTheme(@StringRes val labelRes: Int, @StringRes val descriptionRes: Int, val emoji: String, val isLight: Boolean) {
     DELUXE(R.string.theme_deluxe, R.string.theme_deluxe_desc, "🥃", false),
@@ -63,8 +63,8 @@ enum class AppTheme(@StringRes val labelRes: Int, @StringRes val descriptionRes:
         }
 }
 
-/** Fichas del selector: cada una junta la versión oscura y la clara de un mismo tema. */
-enum class ThemePair(val dark: AppTheme, val light: AppTheme) {
+/** Fichas del selector: cada una junta la versión oscura y la clara (si la hay) de un mismo tema. */
+enum class ThemePair(val dark: AppTheme, val light: AppTheme?) {
     DELUXE(AppTheme.DELUXE, AppTheme.CHAMPAN),
     VOLCAN(AppTheme.VOLCAN, AppTheme.TERRACOTA),
     ABISAL(AppTheme.ABISAL, AppTheme.LAGUNA),
@@ -73,13 +73,14 @@ enum class ThemePair(val dark: AppTheme, val light: AppTheme) {
     GRANADINA(AppTheme.GRANADINA, AppTheme.FRESA),
     MEDIANOCHE(AppTheme.MEDIANOCHE, AppTheme.LAVANDA),
     NEGRONI(AppTheme.NEGRONI, AppTheme.SPRITZ),
-    ESPRESSO(AppTheme.ESPRESSO, AppTheme.CREMA);
+    ESPRESSO(AppTheme.ESPRESSO, AppTheme.CREMA),
+    NOCHE(AppTheme.NOCHE, null);
 
     operator fun contains(theme: AppTheme): Boolean = theme == dark || theme == light
 
     companion object {
-        /** Ficha del tema; NOCHE no tiene ficha propia y se muestra como Medianoche. */
-        fun of(theme: AppTheme): ThemePair = entries.firstOrNull { theme in it } ?: MEDIANOCHE
+        /** Ficha del tema. */
+        fun of(theme: AppTheme): ThemePair = entries.first { theme in it }
     }
 }
 
