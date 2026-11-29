@@ -2,6 +2,7 @@
 
 package com.barcraft.app.ui.profile
 
+import android.net.Uri
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.barcraft.app.BuildConfig
@@ -123,7 +124,19 @@ fun ProfileScreen(
 
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
     val uploadingPhoto by vm.uploadingPhoto.collectAsStateWithLifecycle()
-    val photoPicker = rememberPhotoPicker { uri -> me?.let { vm.setPhoto(it, uri) } }
+    // La foto elegida pasa primero por la pantalla de recorte (círculo).
+    var cropSource by rememberSaveable { mutableStateOf<String?>(null) }
+    val photoPicker = rememberPhotoPicker { uri -> cropSource = uri.toString() }
+    cropSource?.let { source ->
+        AvatarCropScreen(
+            source = Uri.parse(source),
+            onCancel = { cropSource = null },
+            onConfirm = { crop ->
+                cropSource = null
+                me?.let { vm.setPhoto(it, Uri.parse(source), crop) }
+            }
+        )
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
