@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.PlaylistAdd
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
@@ -102,6 +103,31 @@ fun CocktailEditorScreen(cocktailId: Long, onDone: () -> Unit) {
     var ingredientDialog by remember { mutableStateOf<Int?>(null) } // -1 = nuevo, n = editar
     var newStep by rememberSaveable { mutableStateOf("") }
 
+    // Volver atrás (gesto o X) con cambios sin guardar pregunta antes de perderlos.
+    val hasChanges by vm.hasChanges.collectAsStateWithLifecycle()
+    val unsaved = hasChanges || newStep.isNotBlank()
+    var confirmDiscard by remember { mutableStateOf(false) }
+    val close: () -> Unit = {
+        if (unsaved) confirmDiscard = true
+        else onDone()
+    }
+    BackHandler(enabled = unsaved && !loading) { confirmDiscard = true }
+    if (confirmDiscard) {
+        AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = { Text(stringResource(R.string.editor_discard_title)) },
+            text = { Text(stringResource(R.string.editor_discard_message)) },
+            confirmButton = {
+                TextButton(onClick = { confirmDiscard = false; vm.discard(); onDone() }) {
+                    Text(stringResource(R.string.editor_discard_confirm), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDiscard = false }) { Text(stringResource(R.string.editor_discard_keep_editing)) }
+            }
+        )
+    }
+
     // Cámara o galería: la foto se copia dentro de la app (la receta es local).
     val picker = rememberPhotoPicker { uri -> vm.pickImage(context, uri) }
 
@@ -120,7 +146,7 @@ fun CocktailEditorScreen(cocktailId: Long, onDone: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = { FitText(if (vm.isEditing) stringResource(R.string.editor_title_edit) else stringResource(R.string.editor_title_new)) },
-                navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.Filled.Close, stringResource(R.string.action_close)) } },
+                navigationIcon = { IconButton(onClick = close) { Icon(Icons.Filled.Close, stringResource(R.string.action_close)) } },
                 actions = {
                     Button(onClick = { vm.save { onDone() } }, modifier = Modifier.padding(end = 8.dp)) {
                         FitText(stringResource(R.string.action_save))
