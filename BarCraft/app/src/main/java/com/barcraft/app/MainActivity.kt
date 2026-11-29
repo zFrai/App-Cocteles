@@ -1,5 +1,6 @@
 package com.barcraft.app
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
@@ -11,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barcraft.app.ui.navigation.BarCraftRoot
 import com.barcraft.app.ui.theme.BarCraftTheme
+import com.barcraft.app.utils.IncomingShare
 
 /** FragmentActivity (subclase de ComponentActivity) porque el diálogo de huella lo necesita. */
 class MainActivity : FragmentActivity() {
@@ -18,6 +20,8 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val container = (application as BarCraftApplication).container
+        // Compartir una URL o una foto con BarCraft abre un cóctel nuevo con esa imagen.
+        if (savedInstanceState == null) IncomingShare.offer(intent)
 
         setContent {
             val theme by container.settings.theme.collectAsStateWithLifecycle()
@@ -37,5 +41,11 @@ class MainActivity : FragmentActivity() {
                 BarCraftRoot()
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        IncomingShare.offer(intent)
     }
 }

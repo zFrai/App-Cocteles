@@ -15,6 +15,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -46,6 +47,7 @@ import com.barcraft.app.ui.social.ComposePostScreen
 import com.barcraft.app.ui.social.FeedScreen
 import com.barcraft.app.ui.social.PostDetailScreen
 import com.barcraft.app.ui.social.SharedRecipeScreen
+import com.barcraft.app.utils.IncomingShare
 import com.barcraft.app.utils.appViewModel
 
 /** Punto de entrada de la interfaz: decide entre login, bloqueo o la app. */
@@ -124,6 +126,11 @@ private fun AppNavHost(
     onLogin: () -> Unit,
     onLogout: () -> Unit
 ) {
+    // Una URL o foto compartida desde otra app abre un cóctel nuevo (el editor la recoge).
+    val shared by IncomingShare.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(shared) {
+        if (shared != null) nav.navigate(Routes.editor()) { launchSingleTop = true }
+    }
     NavHost(navController = nav, startDestination = Routes.RECIPES) {
         // ── Recetas (Room, funciona sin conexión) ─────────────────────
         composable(Routes.RECIPES) {
