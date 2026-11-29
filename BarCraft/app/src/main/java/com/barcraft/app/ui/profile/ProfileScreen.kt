@@ -116,7 +116,6 @@ fun ProfileScreen(
     val me = session.profile
     val vm = appViewModel { ProfileViewModel(it) }
     val theme by vm.theme.collectAsStateWithLifecycle()
-    val roleTheme by vm.roleTheme.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val notifier = appContainer().notifier
     var notificationsAllowed by remember { mutableStateOf(notifier.canNotify()) }
@@ -345,20 +344,8 @@ fun ProfileScreen(
             }
 
             // ── Tema ──────────────────────────────────────────────────
-            // Los comensales tienen el tema Noche fijo (#124): sin selector.
-            item {
-                if (roleTheme == null) {
-                    ThemePicker(current = theme, onApply = vm::setTheme)
-                } else {
-                    SectionCard {
-                        Text(
-                            stringResource(R.string.theme_fixed_for_clients),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
+            // Todos los usuarios eligen su tema, también los comensales.
+            item { ThemePicker(current = theme, onApply = vm::setTheme) }
 
             // ── Seguridad y almacenamiento ────────────────────────────
             if (me != null) item {

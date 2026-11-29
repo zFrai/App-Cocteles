@@ -62,10 +62,6 @@ fun BarCraftRoot() {
     val sessionVm = appViewModel { SessionViewModel(it) }
     val state by sessionVm.state.collectAsStateWithLifecycle()
 
-    // Comensales: tema Noche fijo (#124). Se actualiza solo si cambia el rol o la sesión.
-    val roleTheme = roleThemeFor(state)
-    LaunchedEffect(roleTheme) { sessionVm.setRoleTheme(roleTheme) }
-
     when (val s = state) {
         SessionState.Loading -> SessionLoadingScreen(onLogout = sessionVm::logout)
         SessionState.SignedOut -> AuthFlow(onContinueAsGuest = sessionVm::continueAsGuest)
