@@ -531,6 +531,11 @@
     <string name="person_remove_follower">Quitar de mis seguidores</string>
     <string name="person_reject_request">Rechazar solicitud</string>
     <string name="person_block">Bloquear</string>
+    <string name="user_profile_title">Perfil</string>
+    <string name="user_profile_unavailable_title">Perfil no disponible</string>
+    <string name="user_profile_unavailable_message">Esta cuenta no existe o la tienes bloqueada.</string>
+    <string name="user_profile_private">Cuenta privada. Síguela para ver su descripción, sus redes y dónde trabaja.</string>
+    <string name="user_profile_empty">Aún no ha escrito nada en su perfil.</string>
     <!-- Buscar personas -->
     <string name="people_title">Buscar personas</string>
     <string name="people_scan_qr">Escanear QR</string>

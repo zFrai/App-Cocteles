@@ -47,6 +47,7 @@ import com.barcraft.app.ui.lock.LockGate
 import com.barcraft.app.ui.profile.MyPostsScreen
 import com.barcraft.app.ui.profile.ProfileScreen
 import com.barcraft.app.ui.profile.SavedPostsScreen
+import com.barcraft.app.ui.profile.UserProfileScreen
 import com.barcraft.app.ui.social.ComposePostScreen
 import com.barcraft.app.ui.social.FeedScreen
 import com.barcraft.app.ui.social.PostDetailScreen
@@ -224,7 +225,8 @@ private fun AppNavHost(
             ChatListScreen(
                 onLogin = onLogin,
                 onOpenRoom = { nav.navigate(Routes.chat(it)) },
-                onFindPeople = { nav.navigateToTab(Routes.SEARCH) }
+                onFindPeople = { nav.navigateToTab(Routes.SEARCH) },
+                onOpenProfile = { nav.navigate(Routes.user(it)) }
             )
         }
         composable(Routes.CHAT, arguments = listOf(navArgument("roomId") { type = NavType.StringType })) { entry ->
@@ -232,7 +234,8 @@ private fun AppNavHost(
             ChatScreen(
                 roomId = roomId,
                 onBack = { nav.popBackStack() },
-                onOpenRecipe = { messageId -> nav.navigate(Routes.chatRecipe(roomId, messageId)) }
+                onOpenRecipe = { messageId -> nav.navigate(Routes.chatRecipe(roomId, messageId)) },
+                onOpenProfile = { nav.navigate(Routes.user(it)) }
             )
         }
         composable(Routes.SEND_RECIPE) {
@@ -265,7 +268,19 @@ private fun AppNavHost(
             } else {
                 PeopleScreen(
                     onBack = null,
-                    onRoomReady = { roomId -> nav.navigate(Routes.chat(roomId)) }
+                    onRoomReady = { roomId -> nav.navigate(Routes.chat(roomId)) },
+                    onOpenProfile = { nav.navigate(Routes.user(it)) }
+                )
+            }
+        }
+        composable(Routes.USER, arguments = listOf(navArgument("uid") { type = NavType.StringType })) { entry ->
+            if (session.profile == null) {
+                AccountRequiredState(session, stringResource(R.string.feature_search_people), onLogin)
+            } else {
+                UserProfileScreen(
+                    uid = entry.arguments?.getString("uid").orEmpty(),
+                    onBack = { nav.popBackStack() },
+                    onOpenChat = { roomId -> nav.navigate(Routes.chat(roomId)) }
                 )
             }
         }

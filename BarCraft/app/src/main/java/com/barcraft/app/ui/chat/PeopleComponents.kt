@@ -46,7 +46,9 @@ fun PersonRow(
     person: Person,
     vm: PeopleViewModel,
     onOpenChat: (String) -> Unit,
-    showPrimaryAction: Boolean = true
+    showPrimaryAction: Boolean = true,
+    /** Tocar la fila abre su perfil (#119). */
+    onOpenProfile: ((String) -> Unit)? = null
 ) {
     var menu by remember { mutableStateOf(false) }
     val p = person.profile
@@ -134,6 +136,12 @@ fun PersonRow(
                 }
             }
         },
-        modifier = Modifier.clickable { if (person.canChat && person.iFollow == FollowState.FOLLOWING) openChat() else menu = true }
+        modifier = Modifier.clickable {
+            when {
+                onOpenProfile != null -> onOpenProfile(p.uid)
+                person.canChat && person.iFollow == FollowState.FOLLOWING -> openChat()
+                else -> menu = true
+            }
+        }
     )
 }

@@ -103,7 +103,12 @@ import kotlinx.coroutines.delay
 
 /** Conversación en tiempo real: texto, fotos, notas de voz, GIFs, stickers y reacciones. */
 @Composable
-fun ChatScreen(roomId: String, onBack: () -> Unit, onOpenRecipe: (messageId: String) -> Unit = {}) {
+fun ChatScreen(
+    roomId: String,
+    onBack: () -> Unit,
+    onOpenRecipe: (messageId: String) -> Unit = {},
+    onOpenProfile: ((uid: String) -> Unit)? = null
+) {
     val me = LocalAppSession.current.profile ?: return
     val context = LocalContext.current
     val vm = appViewModel(key = "room_$roomId") { ChatRoomViewModel(it, roomId, me) }
@@ -142,7 +147,11 @@ fun ChatScreen(roomId: String, onBack: () -> Unit, onOpenRecipe: (messageId: Str
         topBar = {
             TopAppBar(
                 title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    val other = r?.otherId(me.uid)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = if (other != null && onOpenProfile != null) Modifier.clickable { onOpenProfile(other) } else Modifier
+                    ) {
                         UserAvatar(otherName.ifBlank { "?" }, size = 36.dp, uid = r?.otherId(me.uid))
                         Spacer(Modifier.width(12.dp))
                         FitText(otherName)

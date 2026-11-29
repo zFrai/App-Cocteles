@@ -44,6 +44,10 @@ object Routes {
     const val CHAT = "chat/{roomId}"
     fun chat(roomId: String) = "chat/$roomId"
 
+    /** Perfil de otra persona (#119). */
+    const val USER = "user/{uid}"
+    fun user(uid: String) = "user/$uid"
+
     /** Elegir chat para enviar una receta (#113). La receta va en PendingRecipeShare. */
     const val SEND_RECIPE = "chat-send-recipe"
 
