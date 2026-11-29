@@ -22,6 +22,9 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.firestore.PersistentCacheSettings
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * Contenedor de dependencias (inyección manual, sin librerías extra).
@@ -38,7 +41,18 @@ class AppContainer(context: Context) {
     val biometricLogin = BiometricCredentialStore(appContext)
     val appLock = AppLockController()
 
-    val cocktailRepository = CocktailRepository(AppDatabase.get(appContext))
+    /**
+     * Las recetas son de quien tiene la sesión abierta: la cuenta de Firebase, o el invitado ("").
+     * Sin nadie dentro (pantalla de inicio de sesión) no se ve ninguna.
+     */
+    val cocktailRepository by lazy {
+        val owner: Flow<String?> =
+            if (!firebaseEnabled) flowOf("")
+            else combine(authRepository.observeUid(), settings.guestMode) { uid, guest ->
+                uid ?: if (guest) "" else null
+            }
+        CocktailRepository(AppDatabase.get(appContext), owner, accountsEnabled = firebaseEnabled)
+    }
     val giphyRepository = GiphyRepository(BuildConfig.GIPHY_API_KEY)
 
     private val firestore by lazy {
