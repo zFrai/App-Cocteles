@@ -47,6 +47,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.SubcomposeAsyncImage
+import coil.compose.SubcomposeAsyncImageContent
+import coil.request.ImageRequest
+import android.os.Build
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalContext
 import com.barcraft.app.utils.appContainer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
@@ -227,16 +235,26 @@ fun DifficultyDots(level: Int, max: Int = 5) {
     }
 }
 
-/** Imagen de cóctel con marcador elegante si no hay foto o falla la carga. */
+/** Lado máximo (px) al que se cargan las fotos en listas y miniaturas. El archivo guardado no cambia. */
+const val LIST_IMAGE_SIZE_PX = 720
+
+/**
+ * Imagen de cóctel con marcador elegante si no hay foto o falla la carga.
+ *
+ * La foto se ve siempre entera (`Fit`); el hueco que sobra se rellena con la misma foto desenfocada
+ * (Android 12+) sobre el degradado del tema. En listas se carga a [LIST_IMAGE_SIZE_PX] px;
+ * con [fullQuality] (detalle del cóctel) se carga a su tamaño real.
+ */
 @Composable
-fun CocktailImage(model: String, contentDescription: String?, modifier: Modifier = Modifier) {
+fun CocktailImage(
+    model: String,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    fullQuality: Boolean = false
+) {
     val placeholder: @Composable () -> Unit = {
         Box(
-            Modifier.fillMaxSize().background(
-                Brush.linearGradient(
-                    listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer)
-                )
-            ),
+            Modifier.fillMaxSize().background(cocktailImageGradient()),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -248,15 +266,51 @@ fun CocktailImage(model: String, contentDescription: String?, modifier: Modifier
     }
     Box(modifier) {
         if (model.isBlank()) placeholder()
-        else SubcomposeAsyncImage(
-            model = model,
-            contentDescription = contentDescription,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-            loading = { placeholder() },
-            error = { placeholder() }
-        )
+        else {
+            val context = LocalContext.current
+            val request = remember(model, fullQuality) {
+                ImageRequest.Builder(context).data(model).apply {
+                    if (!fullQuality) size(LIST_IMAGE_SIZE_PX)
+                }.build()
+            }
+            SubcomposeAsyncImage(
+                model = request,
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize(),
+                loading = { placeholder() },
+                error = { placeholder() },
+                success = {
+                    Box(Modifier.fillMaxSize().background(cocktailImageGradient())) {
+                        BlurredBackdrop(painter)
+                        SubcomposeAsyncImageContent(Modifier.fillMaxSize())
+                    }
+                }
+            )
+        }
     }
+}
+
+/** Degradado del tema que hay detrás de las fotos (y del marcador sin foto). */
+@Composable
+fun cocktailImageGradient(): Brush = Brush.linearGradient(
+    listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer)
+)
+
+/**
+ * La misma foto, recortada a todo el hueco y desenfocada, para rellenar lo que deja `Fit`.
+ * El desenfoque solo existe en Android 12+; en versiones anteriores se ve solo el degradado.
+ */
+@Composable
+fun BlurredBackdrop(painter: Painter) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    Image(
+        painter = painter,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        alpha = 0.55f,
+        modifier = Modifier.fillMaxSize().blur(24.dp)
+    )
 }
 
 /** Título de sección dentro de una pantalla. */

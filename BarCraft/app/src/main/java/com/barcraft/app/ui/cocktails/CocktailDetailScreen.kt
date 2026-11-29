@@ -252,7 +252,7 @@ fun CocktailDetailScreen(
 private fun DetailHeader(d: CocktailWithDetails) {
     val c = d.cocktail
     Box(Modifier.fillMaxWidth().height(240.dp)) {
-        CocktailImage(c.imageUri, c.name, Modifier.fillMaxSize())
+        CocktailImage(c.imageUri, c.name, Modifier.fillMaxSize(), fullQuality = true)
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.surface), startY = 300f)

@@ -138,7 +138,7 @@ fun CocktailEditorScreen(cocktailId: Long, onDone: () -> Unit) {
                         .clip(MaterialTheme.shapes.large)
                         .clickable { picker.choose() }
                 ) {
-                    CocktailImage(draft.imageUri, null, Modifier.fillMaxSize())
+                    CocktailImage(draft.imageUri, null, Modifier.fillMaxSize(), fullQuality = true)
                     Surface(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.9f),
