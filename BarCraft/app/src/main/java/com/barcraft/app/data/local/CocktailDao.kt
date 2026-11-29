@@ -17,19 +17,26 @@ import kotlinx.coroutines.flow.Flow
 interface CocktailDao {
 
     @Transaction
-    @Query("SELECT * FROM cocktails ORDER BY name COLLATE NOCASE ASC")
-    fun observeAll(): Flow<List<CocktailWithDetails>>
+    @Query("SELECT * FROM cocktails WHERE ownerId = :ownerId ORDER BY name COLLATE NOCASE ASC")
+    fun observeAll(ownerId: String): Flow<List<CocktailWithDetails>>
 
     @Transaction
-    @Query("SELECT * FROM cocktails WHERE id = :id LIMIT 1")
-    fun observeById(id: Long): Flow<CocktailWithDetails?>
+    @Query("SELECT * FROM cocktails WHERE id = :id AND ownerId = :ownerId LIMIT 1")
+    fun observeById(id: Long, ownerId: String): Flow<CocktailWithDetails?>
 
     @Transaction
-    @Query("SELECT * FROM cocktails WHERE id = :id LIMIT 1")
-    suspend fun getById(id: Long): CocktailWithDetails?
+    @Query("SELECT * FROM cocktails WHERE id = :id AND ownerId = :ownerId LIMIT 1")
+    suspend fun getById(id: Long, ownerId: String): CocktailWithDetails?
 
-    @Query("SELECT * FROM cocktails WHERE id = :id LIMIT 1")
-    suspend fun getEntity(id: Long): CocktailEntity?
+    @Query("SELECT * FROM cocktails WHERE id = :id AND ownerId = :ownerId LIMIT 1")
+    suspend fun getEntity(id: Long, ownerId: String): CocktailEntity?
+
+    /**
+     * Las recetas creadas antes de separar por usuario (marcadas con [AppDatabase.LEGACY_OWNER])
+     * pasan a la primera cuenta que entra tras actualizar. Devuelve cuántas se asignaron.
+     */
+    @Query("UPDATE cocktails SET ownerId = :ownerId WHERE ownerId = '${AppDatabase.LEGACY_OWNER}'")
+    suspend fun claimLegacy(ownerId: String): Int
 
     @Insert
     suspend fun insertCocktail(cocktail: CocktailEntity): Long
@@ -40,8 +47,8 @@ interface CocktailDao {
     @Delete
     suspend fun deleteCocktail(cocktail: CocktailEntity)
 
-    @Query("UPDATE cocktails SET isFavorite = :favorite WHERE id = :id")
-    suspend fun setFavorite(id: Long, favorite: Boolean)
+    @Query("UPDATE cocktails SET isFavorite = :favorite WHERE id = :id AND ownerId = :ownerId")
+    suspend fun setFavorite(id: Long, ownerId: String, favorite: Boolean)
 
     @Insert
     suspend fun insertIngredients(list: List<IngredientEntity>)

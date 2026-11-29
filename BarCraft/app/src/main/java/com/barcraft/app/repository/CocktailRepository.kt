@@ -9,8 +9,14 @@ import com.barcraft.app.data.local.entity.IngredientEntity
 import com.barcraft.app.data.local.entity.RatingEntity
 import com.barcraft.app.data.local.entity.StepEntity
 import com.barcraft.app.utils.Txt
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -35,21 +41,57 @@ data class CocktailDraft(
 
 data class IngredientDraft(val name: String, val amount: String, val type: String)
 
-/** Única fuente de verdad de las recetas locales (Room). */
-class CocktailRepository(private val db: AppDatabase) {
+/**
+ * Única fuente de verdad de las recetas locales (Room).
+ *
+ * [owner] dice de quién son las recetas que se ven ahora: el uid de la cuenta, "" para el
+ * invitado (o sin Firebase) y null si no hay nadie dentro. Todas las lecturas y escrituras
+ * se limitan a ese dueño, así al cambiar de cuenta no aparecen las recetas de la anterior.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class CocktailRepository(
+    private val db: AppDatabase,
+    owner: Flow<String?>,
+    /** true si hay cuentas (Firebase): entonces las recetas antiguas van a la primera cuenta, no al invitado. */
+    private val accountsEnabled: Boolean
+) {
 
     private val dao = db.cocktailDao()
 
-    fun observeAll(): Flow<List<CocktailWithDetails>> = dao.observeAll()
+    private val owner: Flow<String?> = owner.distinctUntilChanged()
 
-    fun observe(id: Long): Flow<CocktailWithDetails?> = dao.observeById(id)
+    /** Dueño actual; las escrituras fallan si no hay nadie dentro. */
+    private suspend fun currentOwner(): String =
+        checkNotNull(owner.first()) { "No hay ninguna sesión activa" }
 
-    suspend fun get(id: Long): CocktailWithDetails? = dao.getById(id)
+    /**
+     * Ejecuta [block] con el dueño actual. Antes, si quedan recetas de antes de separar por usuario,
+     * se las queda la primera cuenta que entra (o el móvil entero si la app no tiene cuentas).
+     */
+    private fun <T> forOwner(empty: T, block: (String) -> Flow<T>): Flow<T> =
+        owner.flatMapLatest { o ->
+            if (o == null) flowOf(empty)
+            else flow {
+                if (o.isNotEmpty() || !accountsEnabled) dao.claimLegacy(o)
+                emitAll(block(o))
+            }
+        }
+
+    fun observeAll(): Flow<List<CocktailWithDetails>> = forOwner(emptyList()) { dao.observeAll(it) }
+
+    fun observe(id: Long): Flow<CocktailWithDetails?> = forOwner(null) { dao.observeById(id, it) }
+
+    suspend fun get(id: Long): CocktailWithDetails? = owner.first()?.let { dao.getById(id, it) }
 
     /** Crea o actualiza la receta sin perder sus valoraciones. Devuelve el id. */
-    suspend fun save(draft: CocktailDraft): Long = db.withTransaction {
-        val existing = if (draft.id > 0) dao.getEntity(draft.id) else null
-        val base = existing ?: CocktailEntity(name = draft.name)
+    suspend fun save(draft: CocktailDraft): Long {
+        val me = currentOwner()
+        return saveFor(me, draft)
+    }
+
+    private suspend fun saveFor(me: String, draft: CocktailDraft): Long = db.withTransaction {
+        val existing = if (draft.id > 0) dao.getEntity(draft.id, me) else null
+        val base = existing ?: CocktailEntity(name = draft.name, ownerId = me)
         val entity = base.copy(
             name = draft.name.trim(),
             description = draft.description.trim(),
@@ -82,7 +124,7 @@ class CocktailRepository(private val db: AppDatabase) {
 
     suspend fun delete(cocktail: CocktailEntity) = dao.deleteCocktail(cocktail)
 
-    suspend fun setFavorite(id: Long, favorite: Boolean) = dao.setFavorite(id, favorite)
+    suspend fun setFavorite(id: Long, favorite: Boolean) = dao.setFavorite(id, currentOwner(), favorite)
 
     suspend fun addRating(cocktailId: Long, voterName: String, stars: Int, comment: String) {
         db.withTransaction {
@@ -105,10 +147,10 @@ class CocktailRepository(private val db: AppDatabase) {
         }
     }
 
-    /** Copia de seguridad de todas las recetas en JSON. */
+    /** Copia de seguridad en JSON de las recetas de la cuenta actual. */
     suspend fun exportJson(): String {
         val array = JSONArray()
-        dao.observeAll().first().forEach { c ->
+        observeAll().first().forEach { c ->
             array.put(JSONObject().apply {
                 put("nombre", c.cocktail.name)
                 put("descripcion", c.cocktail.description)
