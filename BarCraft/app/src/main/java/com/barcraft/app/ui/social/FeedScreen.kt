@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barcraft.app.model.Permissions
 import com.barcraft.app.model.Post
 import com.barcraft.app.ui.components.AccountRequiredState
+import com.barcraft.app.ui.components.rememberLoginPrompt
 import com.barcraft.app.ui.components.EmptyState
 import com.barcraft.app.ui.components.LoadingBox
 import com.barcraft.app.ui.components.LoadProblemBanner
@@ -84,12 +85,17 @@ fun FeedScreen(
             )
         }
     ) { padding ->
-        if (me == null) {
+        // Sin Firebase no hay Comunidad. El invitado la ve en modo lectura (#123).
+        if (!session.firebaseEnabled) {
             AccountRequiredState(session, stringResource(R.string.feature_community), onLogin)
             return@Scaffold
         }
-        val vm = appViewModel(key = "feed_${me.uid}") { FeedViewModel(it, me) }
-        val canPublish = Permissions.canPublishPosts(me.role)
+        val vm = appViewModel(key = "feed_${me?.uid ?: "guest"}") { FeedViewModel(it, me) }
+        val canPublish = me != null && Permissions.canPublishPosts(me.role)
+        val askLogin = rememberLoginPrompt(onLogin)
+        val likeAction = stringResource(R.string.login_action_like)
+        val chatAction = stringResource(R.string.login_action_chat)
+        val saveAction = stringResource(R.string.login_action_save)
         val posts by vm.posts.collectAsStateWithLifecycle()
         val recipes by vm.recipes.collectAsStateWithLifecycle()
         val recipesProblem by vm.recipesProblem.collectAsStateWithLifecycle()
@@ -131,14 +137,14 @@ fun FeedScreen(
                     items(list, key = { it.id }) { post ->
                         PostCard(
                             post = post,
-                            myUid = me.uid,
+                            myUid = me?.uid.orEmpty(),
                             canModerate = session.isAdmin,
                             onOpen = { onOpenPost(post.id) },
-                            onLike = { vm.toggleLike(post, me.uid) },
+                            onLike = { if (me == null) askLogin(likeAction) else vm.toggleLike(post, me.uid) },
                             onDelete = { toDelete = post },
-                            onMessage = { vm.messageAuthor(me, post, onMessageUser) },
+                            onMessage = { if (me == null) askLogin(chatAction) else vm.messageAuthor(me, post, onMessageUser) },
                             saved = post.id in savedIds,
-                            onToggleSave = { vm.toggleSave(post) },
+                            onToggleSave = { if (me == null) askLogin(saveAction) else vm.toggleSave(post) },
                             onEdit = { toEdit = post }
                         )
                     }
@@ -154,7 +160,7 @@ fun FeedScreen(
             AlertDialog(
                 onDismissRequest = { toDelete = null },
                 title = { Text(stringResource(R.string.feed_delete_title)) },
-                text = { Text(if (p.authorId == me.uid) stringResource(R.string.feed_delete_mine) else stringResource(R.string.feed_delete_as_admin, p.authorName)) },
+                text = { Text(if (p.authorId == me?.uid) stringResource(R.string.feed_delete_mine) else stringResource(R.string.feed_delete_as_admin, p.authorName)) },
                 confirmButton = {
                     TextButton(onClick = { vm.delete(p); toDelete = null }) {
                         FitText(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)

@@ -51,10 +51,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.barcraft.app.AppContainer
 import com.barcraft.app.R
+import com.barcraft.app.ui.social.FavoriteFab
+import com.barcraft.app.ui.social.FavoriteViewModel
 import com.barcraft.app.model.ChatMessage
 import com.barcraft.app.model.ChatRoom
 import com.barcraft.app.model.MessageType
-import com.barcraft.app.model.Permissions
 import com.barcraft.app.model.SharedRecipe
 import com.barcraft.app.model.UserProfile
 import com.barcraft.app.repository.OutgoingMessage
@@ -259,8 +260,14 @@ fun ChatRecipeScreen(roomId: String, messageId: String, onBack: () -> Unit) {
     val recipe = message?.recipe
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
-    // Solo quien la recibe, y solo si puede tener recetas (Barman y Admin).
-    val canSave = message != null && message.senderId != me.uid && Permissions.canCreateRecipes(session.role)
+    // Solo quien la recibe, y solo en la Vista Barman. En la Vista Cliente se guarda en Favoritos (#123).
+    val received = message != null && message.senderId != me.uid
+    val canSave = received && session.canCreateRecipes
+    val favoriteVm = appViewModel(key = "fav_chat_${me.uid}_${recipe?.authorId}_${recipe?.id}") {
+        FavoriteViewModel(it, me.uid, recipe?.authorId.orEmpty(), recipe?.id.orEmpty())
+    }
+    val favorite by favoriteVm.favorite.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { favoriteVm.messages.collect { snackbar.showSnackbar(it) } }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -270,7 +277,7 @@ fun ChatRecipeScreen(roomId: String, messageId: String, onBack: () -> Unit) {
                 onClick = { vm.save(recipe) },
                 icon = { Icon(Icons.Outlined.SaveAlt, null) },
                 text = { FitText(stringResource(R.string.shared_save_copy)) }
-            )
+            ) else if (received && recipe != null) FavoriteFab(isFavorite = favorite != null) { favoriteVm.toggle(recipe) }
         },
         topBar = {
             TopAppBar(
