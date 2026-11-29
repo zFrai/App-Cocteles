@@ -102,7 +102,7 @@ import kotlinx.coroutines.delay
 
 /** Conversación en tiempo real: texto, fotos, notas de voz, GIFs, stickers y reacciones. */
 @Composable
-fun ChatScreen(roomId: String, onBack: () -> Unit) {
+fun ChatScreen(roomId: String, onBack: () -> Unit, onOpenRecipe: (messageId: String) -> Unit = {}) {
     val me = LocalAppSession.current.profile ?: return
     val context = LocalContext.current
     val vm = appViewModel(key = "room_$roomId") { ChatRoomViewModel(it, roomId, me) }
@@ -230,7 +230,8 @@ fun ChatScreen(roomId: String, onBack: () -> Unit) {
                         myUid = me.uid,
                         onLongPress = { selected = msg },
                         onReactionTap = { emoji -> vm.react(msg, emoji) },
-                        onOpenImage = { viewer = it }
+                        onOpenImage = { viewer = it },
+                        onOpenRecipe = { onOpenRecipe(msg.id) }
                     )
                 }
             }
@@ -390,7 +391,8 @@ private fun MessageItem(
     myUid: String,
     onLongPress: () -> Unit,
     onReactionTap: (String) -> Unit,
-    onOpenImage: (String) -> Unit
+    onOpenImage: (String) -> Unit,
+    onOpenRecipe: () -> Unit
 ) {
     val shape = if (mine) RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp) else RoundedCornerShape(18.dp, 18.dp, 18.dp, 4.dp)
     val bubbleColor = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
@@ -398,7 +400,13 @@ private fun MessageItem(
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
         val clickable = Modifier.combinedClickable(
-            onClick = { if (message.type == MessageType.IMAGE) onOpenImage(message.mediaId) },
+            onClick = {
+                when (message.type) {
+                    MessageType.IMAGE -> onOpenImage(message.mediaId)
+                    MessageType.RECIPE -> if (message.recipe != null) onOpenRecipe()
+                    else -> Unit
+                }
+            },
             onLongClick = onLongPress
         )
         when (message.type) {
@@ -422,6 +430,8 @@ private fun MessageItem(
                             modifier = Modifier.size(width = 220.dp, height = 180.dp).clip(RoundedCornerShape(14.dp))
                         )
                         MessageType.AUDIO -> AudioPlayer(message.mediaId, message.durationMs)
+                        MessageType.RECIPE -> message.recipe?.let { RecipeMessageCard(it) }
+                            ?: Text(message.preview, style = MaterialTheme.typography.bodyLarge)
                         else -> Text(message.text, style = MaterialTheme.typography.bodyLarge)
                     }
                     Text(

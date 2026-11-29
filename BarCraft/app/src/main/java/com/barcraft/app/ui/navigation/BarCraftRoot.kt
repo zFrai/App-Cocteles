@@ -33,7 +33,11 @@ import com.barcraft.app.ui.auth.AuthFlow
 import com.barcraft.app.ui.auth.BannedScreen
 import com.barcraft.app.ui.auth.SessionLoadingScreen
 import com.barcraft.app.ui.chat.ChatListScreen
+import com.barcraft.app.ui.chat.ChatRecipeScreen
 import com.barcraft.app.ui.chat.ChatScreen
+import com.barcraft.app.ui.chat.PendingRecipeShare
+import com.barcraft.app.ui.chat.RecipeChatPickerScreen
+import com.barcraft.app.model.SharedRecipe
 import com.barcraft.app.ui.chat.PeopleScreen
 import com.barcraft.app.ui.components.AccountRequiredState
 import com.barcraft.app.ui.cocktails.CocktailDetailScreen
@@ -135,6 +139,11 @@ private fun AppNavHost(
     LaunchedEffect(shared) {
         if (shared != null) nav.navigate(Routes.editor()) { launchSingleTop = true }
     }
+    // Enviar una receta por chat (#113): solo con cuenta, porque el chat la necesita.
+    val sendByChat: ((SharedRecipe) -> Unit)? = if (session.profile == null) null else { recipe ->
+        PendingRecipeShare.recipe = recipe
+        nav.navigate(Routes.SEND_RECIPE)
+    }
     NavHost(navController = nav, startDestination = Routes.RECIPES) {
         // ── Recetas (Room, funciona sin conexión) ─────────────────────
         composable(Routes.RECIPES) {
@@ -152,7 +161,8 @@ private fun AppNavHost(
                 cocktailId = entry.arguments?.getLong("id") ?: 0L,
                 onBack = { nav.popBackStack() },
                 onEdit = { nav.navigate(Routes.editor(it)) },
-                onShare = { nav.navigate(Routes.compose(it)) }
+                onShare = { nav.navigate(Routes.compose(it)) },
+                onSendByChat = sendByChat
             )
         }
         composable(
@@ -185,7 +195,8 @@ private fun AppNavHost(
             SharedRecipeScreen(
                 authorId = entry.arguments?.getString("authorId").orEmpty(),
                 recipeId = entry.arguments?.getString("recipeId").orEmpty(),
-                onBack = { nav.popBackStack() }
+                onBack = { nav.popBackStack() },
+                onSendByChat = sendByChat
             )
         }
         composable(Routes.POST, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
@@ -217,8 +228,32 @@ private fun AppNavHost(
             )
         }
         composable(Routes.CHAT, arguments = listOf(navArgument("roomId") { type = NavType.StringType })) { entry ->
+            val roomId = entry.arguments?.getString("roomId").orEmpty()
             ChatScreen(
+                roomId = roomId,
+                onBack = { nav.popBackStack() },
+                onOpenRecipe = { messageId -> nav.navigate(Routes.chatRecipe(roomId, messageId)) }
+            )
+        }
+        composable(Routes.SEND_RECIPE) {
+            RecipeChatPickerScreen(
+                onBack = { nav.popBackStack() },
+                onSent = { roomId ->
+                    nav.navigate(Routes.chat(roomId)) { popUpTo(Routes.SEND_RECIPE) { inclusive = true } }
+                },
+                onFindPeople = { nav.navigateToTab(Routes.SEARCH) }
+            )
+        }
+        composable(
+            Routes.CHAT_RECIPE,
+            arguments = listOf(
+                navArgument("roomId") { type = NavType.StringType },
+                navArgument("messageId") { type = NavType.StringType }
+            )
+        ) { entry ->
+            ChatRecipeScreen(
                 roomId = entry.arguments?.getString("roomId").orEmpty(),
+                messageId = entry.arguments?.getString("messageId").orEmpty(),
                 onBack = { nav.popBackStack() }
             )
         }

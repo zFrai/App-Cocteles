@@ -85,6 +85,8 @@ import com.barcraft.app.ui.components.SectionTitle
 import com.barcraft.app.ui.components.StarRating
 import com.barcraft.app.ui.components.UserAvatar
 import com.barcraft.app.ui.navigation.LocalAppSession
+import com.barcraft.app.model.SharedRecipe
+import androidx.compose.material.icons.automirrored.outlined.Send
 import com.barcraft.app.utils.DateUtils
 import com.barcraft.app.utils.appViewModel
 
@@ -93,7 +95,9 @@ fun CocktailDetailScreen(
     cocktailId: Long,
     onBack: () -> Unit,
     onEdit: (Long) -> Unit,
-    onShare: (Long) -> Unit
+    onShare: (Long) -> Unit,
+    /** Enviar la receta a un chat (#113). Null sin cuenta. */
+    onSendByChat: ((SharedRecipe) -> Unit)? = null
 ) {
     val session = LocalAppSession.current
     val me = session.profile
@@ -138,6 +142,12 @@ fun CocktailDetailScreen(
                                     text = { FitText(stringResource(R.string.detail_share_community)) },
                                     leadingIcon = { Icon(Icons.Outlined.Share, null) },
                                     onClick = { menuOpen = false; onShare(c.id) }
+                                )
+                                val d = data
+                                if (onSendByChat != null && me != null && d != null) DropdownMenuItem(
+                                    text = { FitText(stringResource(R.string.recipe_send_by_chat)) },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Send, null) },
+                                    onClick = { menuOpen = false; onSendByChat(SharedRecipe.from(d, me)) }
                                 )
                                 DropdownMenuItem(
                                     text = { FitText(stringResource(R.string.action_delete)) },

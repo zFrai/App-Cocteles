@@ -77,6 +77,14 @@
     <string name="message_preview_audio">🎤 Nota de voz</string>
     <string name="message_preview_gif">GIF</string>
     <string name="message_preview_sticker">Sticker</string>
+    <string name="message_preview_recipe">🍸 Receta: %1$s</string>
+    <string name="recipe_send_by_chat">Enviar por chat</string>
+    <string name="recipe_send_title">Enviar «%1$s»</string>
+    <string name="recipe_send_no_chats">Aún no tienes conversaciones. Busca a alguien y escríbele para poder enviarle recetas.</string>
+    <string name="recipe_send_nothing">Vuelve a la receta y pulsa otra vez "Enviar por chat".</string>
+    <string name="recipe_message_by">Receta de %1$s</string>
+    <string name="recipe_message_open">Ver receta</string>
+    <string name="recipe_message_deleted">Este mensaje se ha borrado.</string>
     <!-- Fechas relativas -->
     <string name="time_now">ahora</string>
     <plurals name="time_minutes_ago">

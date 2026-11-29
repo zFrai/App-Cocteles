@@ -5,6 +5,7 @@ import com.barcraft.app.data.local.entity.CocktailWithDetails
 import com.barcraft.app.data.remote.Collections
 import com.barcraft.app.data.remote.snapshotFlow
 import com.barcraft.app.data.remote.snapshotFlowOrFail
+import com.barcraft.app.data.remote.toFirestoreMap
 import com.barcraft.app.data.remote.toSharedRecipe
 import com.barcraft.app.model.RecipeVisibility
 import com.barcraft.app.model.SharedRecipe
@@ -43,26 +44,7 @@ class RecipeShareRepository(private val db: FirebaseFirestore) {
             return
         }
         doc.set(
-            mapOf(
-                "authorId" to me.uid,
-                "authorName" to me.name,
-                "authorTag" to me.tag,
-                "visibility" to visibility.id,
-                "name" to c.name.take(MAX_NAME),
-                "description" to c.description.take(MAX_TEXT),
-                "category" to c.category,
-                "difficulty" to c.difficulty,
-                "prepTimeMinutes" to c.prepTimeMinutes,
-                "hasSmoke" to c.hasSmoke,
-                "garnishDescription" to if (c.hasGarnish) c.garnishDescription.take(MAX_TEXT) else "",
-                // Las fotos del móvil (file://) no se pueden ver desde otro móvil: solo se comparten URLs.
-                "imageUrl" to c.imageUri.takeIf { it.startsWith("http://") || it.startsWith("https://") }.orEmpty(),
-                "ingredients" to recipe.sortedIngredients.take(MAX_ITEMS).map {
-                    mapOf("name" to it.name, "amount" to it.amount, "type" to it.type)
-                },
-                "steps" to recipe.sortedSteps.take(MAX_ITEMS).map { it.instruction.take(MAX_TEXT) },
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
+            SharedRecipe.from(recipe, me).toFirestoreMap() + ("updatedAt" to FieldValue.serverTimestamp())
         ).addOnFailureListener(::logFailure)
     }
 
@@ -114,9 +96,6 @@ class RecipeShareRepository(private val db: FirebaseFirestore) {
     }
 
     private companion object {
-        const val MAX_NAME = 100
-        const val MAX_TEXT = 1000
-        const val MAX_ITEMS = 40
         const val MAX_PUBLIC = 100L
         /** Cuántas cuentas seguidas se escuchan a la vez (un listener por cuenta). */
         const val MAX_FOLLOWED = 50
