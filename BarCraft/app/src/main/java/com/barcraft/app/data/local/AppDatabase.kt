@@ -11,7 +11,13 @@ import com.barcraft.app.data.local.entity.IngredientEntity
 import com.barcraft.app.data.local.entity.RatingEntity
 import com.barcraft.app.data.local.entity.StepEntity
 
-/** Base de datos local (Room): las recetas funcionan sin conexión. */
+/**
+ * Base de datos local (Room): las recetas funcionan sin conexión.
+ *
+ * Al cambiar una entidad hay que subir `version` y añadir su `Migration` en [ALL_MIGRATIONS]
+ * (y el test en `AppDatabaseMigrationTest`). No hay `fallbackToDestructiveMigration`: si falta
+ * una migración la app falla al abrir la base de datos en lugar de borrar las recetas sin avisar.
+ */
 @Database(
     entities = [CocktailEntity::class, IngredientEntity::class, StepEntity::class, RatingEntity::class],
     version = 3,
@@ -47,14 +53,16 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Todas las migraciones, en orden. Se usan al abrir la base de datos y en los tests. */
+        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+
         fun get(context: Context): AppDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
                     "barcraft.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3)
-                    .fallbackToDestructiveMigration(dropAllTables = true)
+                ).addMigrations(*ALL_MIGRATIONS)
                     .build()
                     .also { instance = it }
             }

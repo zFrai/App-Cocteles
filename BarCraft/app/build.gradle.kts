@@ -30,6 +30,8 @@ android {
         versionCode = 3
         versionName = "1.3.0"
 
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
         buildConfigField("String", "GIPHY_API_KEY", "\"${secrets.getProperty("GIPHY_API_KEY", "")}\"")
     }
 
@@ -49,6 +51,10 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
+    }
+    // Los esquemas exportados por Room (app/schemas) se usan en los tests de migración.
+    sourceSets {
+        getByName("androidTest").assets.srcDir("$projectDir/schemas")
     }
     buildFeatures {
         compose = true
@@ -79,6 +85,9 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
+    androidTestImplementation(libs.androidx.room.testing)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
 
     // Imágenes y GIFs
     implementation(libs.coil.compose)
