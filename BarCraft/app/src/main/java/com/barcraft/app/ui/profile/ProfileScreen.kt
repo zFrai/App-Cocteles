@@ -2,6 +2,8 @@
 
 package com.barcraft.app.ui.profile
 
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import android.net.Uri
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -265,9 +267,10 @@ fun ProfileScreen(
                             )
                         },
                         leadingContent = { Icon(Icons.Outlined.SwapHoriz, null) },
-                        trailingContent = { Switch(checked = clientView, onCheckedChange = vm::setClientView) },
+                        trailingContent = { Switch(checked = clientView, onCheckedChange = null) },
                         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                        modifier = Modifier.clickable { vm.setClientView(!clientView) }
+                        // Toda la fila es el interruptor: TalkBack lo lee como uno solo (#112).
+                        modifier = Modifier.toggleable(clientView, role = Role.Switch, onValueChange = vm::setClientView)
                     )
                 }
             }
@@ -319,10 +322,9 @@ fun ProfileScreen(
                                     )
                                 },
                                 leadingContent = { Icon(if (me.privateAccount) Icons.Outlined.Lock else Icons.Outlined.Public, null) },
-                                trailingContent = {
-                                    Switch(checked = me.privateAccount, onCheckedChange = { vm.setPrivateAccount(me.uid, it) })
-                                },
-                                colors = itemColors
+                                trailingContent = { Switch(checked = me.privateAccount, onCheckedChange = null) },
+                                colors = itemColors,
+                                modifier = Modifier.toggleable(me.privateAccount, role = Role.Switch) { vm.setPrivateAccount(me.uid, it) }
                             )
                             // Sin permiso de Android no llega ningún aviso: se ofrece activarlo (#115).
                             if (!notificationsAllowed) ListItem(
@@ -385,12 +387,12 @@ fun ProfileScreen(
                                 },
                                 leadingContent = { Icon(Icons.Outlined.Fingerprint, null) },
                                 trailingContent = {
-                                    Switch(
-                                        checked = bio && hasBiometric, enabled = hasBiometric,
-                                        onCheckedChange = { vm.setBiometric(me.uid, it); bio = it }
-                                    )
+                                    Switch(checked = bio && hasBiometric, enabled = hasBiometric, onCheckedChange = null)
                                 },
-                                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                                modifier = Modifier.toggleable(bio && hasBiometric, enabled = hasBiometric, role = Role.Switch) {
+                                    vm.setBiometric(me.uid, it); bio = it
+                                }
                             )
                             ListItem(
                                 headlineContent = { Text(stringResource(R.string.profile_change_pin)) },
@@ -518,8 +520,9 @@ private fun NotificationSwitch(
     ListItem(
         headlineContent = { Text(title) },
         leadingContent = { Icon(if (checked) Icons.Outlined.Notifications else Icons.Outlined.NotificationsOff, null) },
-        trailingContent = { Switch(checked = checked, onCheckedChange = onChange) },
-        colors = colors
+        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+        colors = colors,
+        modifier = Modifier.toggleable(checked, role = Role.Switch, onValueChange = onChange)
     )
 }
 

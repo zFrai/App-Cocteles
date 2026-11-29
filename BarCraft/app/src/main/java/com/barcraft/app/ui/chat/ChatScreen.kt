@@ -78,7 +78,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
@@ -276,7 +275,7 @@ fun ChatScreen(
                                     .background(if (mineSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
                                     .clickable { vm.react(msg, emoji); selected = null },
                                 contentAlignment = Alignment.Center
-                            ) { Text(emoji, fontSize = 18.sp) }
+                            ) { Text(emoji, style = MaterialTheme.typography.titleMedium) }
                         }
                     }
                 }
@@ -410,7 +409,7 @@ private fun MessageItem(
                         Text(
                             if (count > 1) "$emoji $count" else emoji,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                            fontSize = 13.sp
+                            style = MaterialTheme.typography.labelMedium
                         )
                     }
                 }
