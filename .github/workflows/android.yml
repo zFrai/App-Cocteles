@@ -35,6 +35,10 @@ jobs:
       - name: Compilar (debug)
         run: ./gradlew assembleDebug --stacktrace
 
+      # Release con R8 (#76): comprueba que la minificación no rompe la compilación.
+      - name: Compilar (release con R8)
+        run: ./gradlew assembleRelease --stacktrace
+
       # Si un test falla, el paso falla y la PR sale en rojo.
       - name: Tests unitarios
         run: ./gradlew testDebugUnitTest --stacktrace
