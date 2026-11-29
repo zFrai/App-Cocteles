@@ -16,6 +16,7 @@ import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.FirebaseTooManyRequestsException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.tasks.await
 
@@ -111,10 +112,26 @@ class AuthRepository(
         ).await()
     }
 
+    /**
+     * Firebase envía el correo con el enlace para elegir otra contraseña (gratis y sin servidor).
+     * Si el email no tiene cuenta se responde igual que si la tuviera, para no revelar qué emails
+     * están registrados. Con la protección de enumeración de Firebase activada ya pasa así.
+     */
     suspend fun sendPasswordReset(email: String): Result<Unit> = runCatching {
-        auth.sendPasswordResetEmail(email.trim()).await()
+        try {
+            auth.sendPasswordResetEmail(email.trim()).await()
+        } catch (e: FirebaseAuthInvalidUserException) {
+            // Sin cuenta: se calla a propósito.
+        }
         Unit
-    }.mapError()
+    }.fold({ Result.success(it) }, { Result.failure(AuthException(resetMessage(it))) })
+
+    private fun resetMessage(e: Throwable): String = when (e) {
+        is FirebaseAuthInvalidCredentialsException -> Txt.get(R.string.auth_error_invalid_email)
+        is FirebaseTooManyRequestsException -> Txt.get(R.string.auth_error_too_many_requests)
+        is FirebaseNetworkException -> Txt.get(R.string.error_no_connection)
+        else -> Txt.get(R.string.error_generic)
+    }
 
     fun logout() = auth.signOut()
 
@@ -154,6 +171,7 @@ class AuthRepository(
     }
 
     private fun friendlyMessage(e: Throwable): String = when (e) {
+        is FirebaseTooManyRequestsException -> Txt.get(R.string.auth_error_too_many_requests)
         is FirebaseAuthWeakPasswordException -> Txt.get(R.string.auth_error_short_password)
         is FirebaseAuthUserCollisionException -> Txt.get(R.string.auth_error_email_in_use)
         is FirebaseAuthInvalidUserException -> Txt.get(R.string.auth_error_no_account)

@@ -133,8 +133,15 @@
     <string name="auth_error_short_name">El nombre debe tener al menos 2 letras.</string>
     <string name="auth_error_short_password">La contraseña debe tener al menos 6 caracteres.</string>
     <string name="auth_error_password_mismatch">Las contraseñas no coinciden.</string>
-    <string name="auth_error_email_for_reset">Escribe tu email arriba para recuperar la contraseña.</string>
-    <string name="auth_reset_email_sent">Te hemos enviado un email para restablecer la contraseña.</string>
+    <!-- Recuperar la contraseña -->
+    <string name="auth_reset_title">Recuperar la contraseña</string>
+    <string name="auth_reset_message">Escribe el email de tu cuenta y te enviaremos un enlace para elegir una contraseña nueva.</string>
+    <string name="auth_reset_google_note">Si entras con Google, tu contraseña es la de tu cuenta de Google y se cambia en Google, no aquí.</string>
+    <string name="auth_reset_send">Enviar enlace</string>
+    <string name="auth_reset_done">Entendido</string>
+    <string name="auth_reset_email_sent">Si el email tiene cuenta, te hemos enviado un enlace. Revisa también la carpeta de spam.</string>
+    <string name="auth_reset_fingerprint_note">Si tenías activada la entrada con huella, tendrás que volver a activarla con la contraseña nueva.</string>
+    <string name="auth_error_too_many_requests">Demasiados intentos. Espera unos minutos y vuelve a probar.</string>
     <!-- Errores de huella -->
     <string name="auth_error_fingerprint_unsupported">Este móvil no permite guardar el acceso con huella. Entra con tu contraseña.</string>
     <string name="auth_error_fingerprint_changed">Las huellas del móvil han cambiado. Entra con tu contraseña y vuelve a activar la huella.</string>
