@@ -22,6 +22,8 @@ import kotlinx.coroutines.launch
 class ProfileViewModel(private val container: AppContainer) : ViewModel() {
 
     val theme: StateFlow<AppTheme> = container.settings.theme
+    /** Noche si es comensal: entonces no se muestra el selector. */
+    val roleTheme: StateFlow<AppTheme?> = container.settings.roleTheme
 
     private val _messages = MutableSharedFlow<String>()
     val messages: SharedFlow<String> = _messages
