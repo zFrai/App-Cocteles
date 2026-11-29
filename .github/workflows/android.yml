@@ -1,4 +1,4 @@
-# Compila BarCraft en cada PR (#31). Sin google-services.json ni secrets.properties:
+# Compila, ejecuta los tests unitarios y el lint de BarCraft en cada PR (#31, #80). Sin google-services.json ni secrets.properties:
 # la app compila en "modo local" (sin Firebase ni GIPHY), igual que un clon recién descargado.
 name: Android
 
@@ -34,3 +34,21 @@ jobs:
 
       - name: Compilar (debug)
         run: ./gradlew assembleDebug --stacktrace
+
+      # Si un test falla, el paso falla y la PR sale en rojo.
+      - name: Tests unitarios
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Lint
+        run: ./gradlew lintDebug --stacktrace
+
+      # Informes para ver qué falló: pestaña "Summary" del workflow > Artifacts.
+      - name: Guardar informes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: informes
+          path: |
+            BarCraft/app/build/reports/tests/
+            BarCraft/app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore
