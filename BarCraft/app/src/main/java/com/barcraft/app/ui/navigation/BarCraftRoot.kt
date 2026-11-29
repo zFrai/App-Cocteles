@@ -45,7 +45,7 @@ import com.barcraft.app.ui.social.FavoriteDetailScreen
 import com.barcraft.app.ui.social.FavoritesScreen
 import com.barcraft.app.ui.cocktails.CocktailDetailScreen
 import com.barcraft.app.ui.cocktails.CocktailEditorScreen
-import com.barcraft.app.ui.cocktails.CocktailListScreen
+import com.barcraft.app.ui.cocktails.RecipesPane
 import com.barcraft.app.ui.lock.LockGate
 import com.barcraft.app.ui.profile.MyPostsScreen
 import com.barcraft.app.ui.profile.ProfileScreen
@@ -172,10 +172,13 @@ private fun AppNavHost(
     NavHost(navController = nav, startDestination = TopDestination.startFor(session.view).route) {
         // ── Recetas (Room, funciona sin conexión) ─────────────────────
         composable(Routes.RECIPES) {
-            CocktailListScreen(
+            // En tablet, lista y detalle lado a lado (#67).
+            RecipesPane(
                 onOpen = { nav.navigate(Routes.cocktail(it)) },
                 onEdit = { nav.navigate(Routes.editor(it)) },
-                onCreate = { nav.navigate(Routes.editor()) }
+                onCreate = { nav.navigate(Routes.editor()) },
+                onShare = { nav.navigate(Routes.compose(it)) },
+                onSendByChat = sendByChat
             )
         }
         composable(
