@@ -10,7 +10,11 @@ import com.barcraft.app.data.local.entity.CocktailWithDetails
 import com.barcraft.app.repository.CocktailDraft
 import com.barcraft.app.repository.CocktailRepository
 import com.barcraft.app.repository.IngredientDraft
+import com.barcraft.app.utils.ImageUrlResolver
 import com.barcraft.app.utils.ImageUtils
+import com.barcraft.app.utils.IncomingShare
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import com.barcraft.app.utils.Txt
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -114,6 +118,9 @@ class CocktailDetailViewModel(
 //  Editor
 // ─────────────────────────────────────────────────────────────────────
 
+/** Estado de la URL de imagen que se ha pegado en el editor. */
+enum class ImageUrlStatus { IDLE, SEARCHING, NOT_FOUND, INVALID }
+
 class CocktailEditorViewModel(
     private val repo: CocktailRepository,
     private val cocktailId: Long,
@@ -131,6 +138,15 @@ class CocktailEditorViewModel(
     val errors: SharedFlow<String> = _errors
 
     val isEditing: Boolean get() = cocktailId > 0
+
+    /** Texto del campo "pega la URL de una imagen". */
+    private val _imageUrlInput = MutableStateFlow("")
+    val imageUrlInput: StateFlow<String> = _imageUrlInput.asStateFlow()
+
+    private val _imageUrlStatus = MutableStateFlow(ImageUrlStatus.IDLE)
+    val imageUrlStatus: StateFlow<ImageUrlStatus> = _imageUrlStatus.asStateFlow()
+
+    private var resolveJob: Job? = null
 
     init {
         if (cocktailId > 0) viewModelScope.launch {
@@ -152,8 +168,49 @@ class CocktailEditorViewModel(
                     ingredients = d.sortedIngredients.map { IngredientDraft(it.name, it.amount, it.type) },
                     steps = d.sortedSteps.map { it.instruction }
                 )
+                if (ImageUtils.isRemote(c.imageUri)) _imageUrlInput.value = c.imageUri
             }
             _loading.value = false
+        }
+    }
+
+    /** Recoge lo que otra app compartió con BarCraft (solo en un cóctel nuevo). */
+    fun takeIncomingShare(context: Context) {
+        if (isEditing) return
+        when (val item = IncomingShare.consume()) {
+            is IncomingShare.Item.Link -> setImageUrl(item.text, immediately = true)
+            is IncomingShare.Item.Photo -> pickImage(context, item.uri)
+            null -> Unit
+        }
+    }
+
+    /**
+     * Se escribe o pega una URL: se espera a que deje de escribir y se busca la imagen
+     * (la URL directa, la original de Google Imágenes o la vista previa de una página).
+     */
+    fun setImageUrl(text: String, immediately: Boolean = false) {
+        _imageUrlInput.value = text
+        resolveJob?.cancel()
+        resolveJob = viewModelScope.launch {
+            if (!immediately) delay(600)
+            if (text.isBlank()) {
+                // Campo vacío: se quita la imagen de URL (las fotos de la galería se quedan).
+                if (ImageUtils.isRemote(_draft.value.imageUri)) update { copy(imageUri = "") }
+                _imageUrlStatus.value = ImageUrlStatus.IDLE
+                return@launch
+            }
+            if (ImageUrlResolver.extractUrl(text) == null) {
+                _imageUrlStatus.value = ImageUrlStatus.INVALID
+                return@launch
+            }
+            _imageUrlStatus.value = ImageUrlStatus.SEARCHING
+            val image = ImageUrlResolver.resolve(text)
+            if (image == null) {
+                _imageUrlStatus.value = ImageUrlStatus.NOT_FOUND
+            } else {
+                update { copy(imageUri = image) }
+                _imageUrlStatus.value = ImageUrlStatus.IDLE
+            }
         }
     }
 

@@ -40,6 +40,7 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -80,7 +81,7 @@ import com.barcraft.app.ui.components.SectionCard
 import com.barcraft.app.ui.components.SectionTitle
 import com.barcraft.app.ui.components.rememberPhotoPicker
 import com.barcraft.app.ui.navigation.LocalAppSession
-import com.barcraft.app.utils.ImageUtils
+import com.barcraft.app.utils.IncomingShare
 import com.barcraft.app.utils.appViewModel
 import kotlin.math.roundToInt
 
@@ -105,6 +106,13 @@ fun CocktailEditorScreen(cocktailId: Long, onDone: () -> Unit) {
     val picker = rememberPhotoPicker { uri -> vm.pickImage(context, uri) }
 
     LaunchedEffect(Unit) { vm.errors.collect { snackbar.showSnackbar(it) } }
+    // URL o foto compartida desde otra app: el cóctel nuevo empieza con esa imagen.
+    // También si se comparte algo con este cóctel nuevo ya abierto.
+    LaunchedEffect(Unit) {
+        IncomingShare.pending.collect { if (it != null) vm.takeIncomingShare(context) }
+    }
+    val urlText by vm.imageUrlInput.collectAsStateWithLifecycle()
+    val urlStatus by vm.imageUrlStatus.collectAsStateWithLifecycle()
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -152,17 +160,23 @@ fun CocktailEditorScreen(cocktailId: Long, onDone: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                var urlText by rememberSaveable(draft.id) {
-                    mutableStateOf(if (ImageUtils.isRemote(draft.imageUri)) draft.imageUri else "")
+                val urlError = when (urlStatus) {
+                    ImageUrlStatus.NOT_FOUND -> R.string.editor_image_url_not_found
+                    ImageUrlStatus.INVALID -> R.string.editor_image_url_invalid
+                    else -> null
                 }
                 OutlinedTextField(
                     value = urlText,
-                    onValueChange = {
-                        urlText = it
-                        if (ImageUtils.isRemote(it.trim())) vm.update { copy(imageUri = it.trim()) }
-                    },
+                    onValueChange = { vm.setImageUrl(it) },
                     label = { Text(stringResource(R.string.editor_image_url)) },
                     leadingIcon = { Icon(Icons.Outlined.Link, null) },
+                    trailingIcon = if (urlStatus == ImageUrlStatus.SEARCHING) {
+                        { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
+                    } else null,
+                    isError = urlError != null,
+                    supportingText = if (urlError != null) {
+                        { Text(stringResource(urlError)) }
+                    } else null,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )

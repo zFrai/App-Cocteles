@@ -55,6 +55,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
+import com.barcraft.app.utils.ImageUrlResolver
+import com.barcraft.app.utils.ImageUtils
 import com.barcraft.app.utils.appContainer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
@@ -271,6 +273,8 @@ fun CocktailImage(
             val request = remember(model, fullQuality) {
                 ImageRequest.Builder(context).data(model).apply {
                     if (!fullQuality) size(LIST_IMAGE_SIZE_PX)
+                    // Algunas webs rechazan las peticiones sin un User-Agent propio.
+                    if (ImageUtils.isRemote(model)) addHeader("User-Agent", ImageUrlResolver.USER_AGENT)
                 }.build()
             }
             SubcomposeAsyncImage(

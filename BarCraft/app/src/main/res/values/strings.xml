@@ -277,6 +277,9 @@
     <string name="editor_choose_photo">Elegir foto</string>
     <string name="editor_change_photo">Cambiar foto</string>
     <string name="editor_image_url">…o pega la URL de una imagen</string>
+    <string name="editor_image_url_not_found">En esa dirección no hay ninguna imagen.</string>
+    <string name="editor_image_url_invalid">Pega una dirección que empiece por https://</string>
+    <string name="share_target_label">Nuevo cóctel con esta imagen</string>
     <string name="editor_section_basic">Datos básicos</string>
     <string name="editor_name">Nombre *</string>
     <string name="editor_description">Descripción</string>
