@@ -44,6 +44,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,7 +57,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.barcraft.app.AppContainer
+import com.barcraft.app.model.RatingRules
 import com.barcraft.app.model.RecipeVisibility
+import com.barcraft.app.ui.navigation.LocalAppSession
 import com.barcraft.app.model.SharedRecipe
 import com.barcraft.app.repository.CocktailDraft
 import com.barcraft.app.repository.IngredientDraft
@@ -235,6 +240,16 @@ fun SharedRecipeScreen(
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
     val recipe = state?.getOrNull()
 
+    // Valoraciones (#120)
+    val me = LocalAppSession.current.profile
+    val ratingVm = appViewModel(key = "rating_${authorId}_${recipeId}_${me?.uid}") {
+        RecipeRatingViewModel(it, authorId, recipeId, me)
+    }
+    val stats by ratingVm.stats.collectAsStateWithLifecycle()
+    val mine by ratingVm.mine.collectAsStateWithLifecycle()
+    var rateDialog by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { ratingVm.messages.collect { snackbar.showSnackbar(it) } }
+
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbar) },
@@ -264,21 +279,40 @@ fun SharedRecipeScreen(
                 stringResource(R.string.shared_unavailable_message),
                 modifier = Modifier.padding(padding)
             )
-            else -> SharedRecipeDetails(recipe, Modifier.fillMaxSize().padding(padding))
+            else -> SharedRecipeDetails(recipe, Modifier.fillMaxSize().padding(padding)) {
+                CommunityRatingCard(
+                    stats = stats,
+                    mine = mine,
+                    authorName = recipe.authorName,
+                    signedIn = me != null,
+                    onRate = if (RatingRules.canRate(me, authorId, alreadyRated = mine != null)) ({ rateDialog = true }) else null
+                )
+            }
         }
     }
+
+    if (rateDialog) RateRecipeDialog(
+        onDismiss = { rateDialog = false },
+        onSubmit = { stars, comment -> rateDialog = false; ratingVm.rate(stars, comment) }
+    )
 }
 
 
 /** Ficha completa de una receta compartida: tarjeta, ingredientes y pasos (Comunidad y chat). */
 @Composable
-fun SharedRecipeDetails(recipe: SharedRecipe, modifier: Modifier = Modifier) {
+fun SharedRecipeDetails(
+    recipe: SharedRecipe,
+    modifier: Modifier = Modifier,
+    /** Media y botón de valorar (#120); solo en Comunidad, no en el chat. */
+    ratings: (@Composable () -> Unit)? = null
+) {
     LazyColumn(
         modifier,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item { SharedRecipeCard(recipe, onOpen = {}) }
+        if (ratings != null) item { ratings() }
         item {
             SectionCard {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

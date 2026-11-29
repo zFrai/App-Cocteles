@@ -106,14 +106,6 @@ class CocktailDetailViewModel(
         cocktail.value?.cocktail?.let { repo.setFavorite(it.id, !it.isFavorite) }
     }
 
-    fun addRating(voter: String, stars: Int, comment: String) = viewModelScope.launch {
-        cocktail.value?.cocktail?.let { repo.addRating(it.id, voter, stars, comment) }
-    }
-
-    fun deleteRating(ratingId: Long) = viewModelScope.launch {
-        cocktail.value?.cocktail?.let { repo.deleteRating(it.id, ratingId) }
-    }
-
     fun delete(onDone: () -> Unit) = viewModelScope.launch {
         cocktail.value?.cocktail?.let {
             repo.delete(it) // la lista ofrece "Deshacer"; la foto se borra después

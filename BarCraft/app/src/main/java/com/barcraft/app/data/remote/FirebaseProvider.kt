@@ -35,6 +35,12 @@ object Collections {
     const val FOLLOWS = "follows"
     /** Recetas compartidas: `users/{uid}/recipes/{idLocal}` (consulta de grupo para las públicas). */
     const val RECIPES = "recipes"
+    /**
+     * Valoraciones de Comunidad (#120): `users/{autor}/recipeRatings/{idReceta}` guarda la media
+     * (suma y número) y `.../votes/{uid}` cada valoración, que solo ven el autor y quien la escribió.
+     */
+    const val RECIPE_RATINGS = "recipeRatings"
+    const val VOTES = "votes"
     /** Publicaciones guardadas: `users/{uid}/saved/{postId}` (privado). */
     const val SAVED = "saved"
     const val MEDIA = "media"
