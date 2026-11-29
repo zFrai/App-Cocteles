@@ -123,6 +123,31 @@ class ProfileViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch { _messages.emit(Txt.get(R.string.msg_downloads_cleared)) }
     }
 
+    /** Importa recetas de un archivo JSON exportado por la app (#75). */
+    fun importJson(context: android.content.Context, uri: Uri) = viewModelScope.launch {
+        val message = runCatching {
+            val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    // Límite de 5 MB: una copia de 1000 recetas ocupa mucho menos.
+                    val bytes = input.readBytes()
+                    require(bytes.size <= 5 * 1024 * 1024) { "Archivo demasiado grande" }
+                    bytes.toString(Charsets.UTF_8)
+                } ?: error("No se pudo abrir")
+            }
+            container.cocktailRepository.importJson(text)
+        }.fold(
+            onSuccess = { r ->
+                when {
+                    r.imported == 0 && r.skipped > 0 -> Txt.get(R.string.msg_import_nothing_new, r.skipped)
+                    r.skipped > 0 -> Txt.get(R.string.msg_import_done_skipped, r.imported, r.skipped)
+                    else -> Txt.get(R.string.msg_import_done, r.imported)
+                }
+            },
+            onFailure = { Txt.get(R.string.msg_import_invalid) }
+        )
+        _messages.emit(message)
+    }
+
     fun exportJson(onReady: (String) -> Unit) = viewModelScope.launch {
         onReady(container.cocktailRepository.exportJson())
     }

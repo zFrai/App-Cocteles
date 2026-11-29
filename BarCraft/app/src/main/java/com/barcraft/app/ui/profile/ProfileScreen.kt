@@ -5,6 +5,9 @@ package com.barcraft.app.ui.profile
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.barcraft.app.BuildConfig
@@ -129,6 +132,9 @@ fun ProfileScreen(
         onPauseOrDispose { }
     }
     val snackbar = remember { SnackbarHostState() }
+    val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.importJson(context, uri)
+    }
     var editing by remember { mutableStateOf(false) }
     var editingLinks by remember { mutableStateOf(false) }
     var showingQr by remember { mutableStateOf(false) }
@@ -436,6 +442,16 @@ fun ProfileScreen(
                                     }
                                     context.startActivity(Intent.createChooser(send, context.getString(R.string.profile_export_chooser)))
                                 }
+                            }
+                        )
+                        // Importar una copia (#75): solo en la Vista Barman, que es la que tiene recetas.
+                        if (session.canCreateRecipes) ListItem(
+                            headlineContent = { Text(stringResource(R.string.profile_import)) },
+                            supportingContent = { Text(stringResource(R.string.profile_import_desc)) },
+                            leadingContent = { Icon(Icons.Outlined.FileUpload, null) },
+                            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                            modifier = Modifier.clickable {
+                                runCatching { importPicker.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
                             }
                         )
                         if (!session.firebaseEnabled) ListItem(

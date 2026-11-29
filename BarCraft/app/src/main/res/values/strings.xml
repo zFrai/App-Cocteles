@@ -840,4 +840,12 @@
     <string name="report_title_recipe">Denunciar receta</string>
     <string name="report_anonymous">%1$s no sabrá quién le ha denunciado. Lo revisa el equipo de BarCraft.</string>
     <string name="login_action_report">denunciar</string>
+
+    <!-- Importar recetas (#75) -->
+    <string name="profile_import">Importar recetas (JSON)</string>
+    <string name="profile_import_desc">Carga una copia hecha con Exportar. Las que ya tienes no se duplican.</string>
+    <string name="msg_import_done">%1$d recetas importadas</string>
+    <string name="msg_import_done_skipped">%1$d recetas importadas (%2$d ya estaban)</string>
+    <string name="msg_import_nothing_new">No hay recetas nuevas: las %1$d ya estaban</string>
+    <string name="msg_import_invalid">El archivo no es una copia de recetas válida. No se ha cambiado nada.</string>
 </resources>
