@@ -46,9 +46,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -71,7 +68,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.barcraft.app.model.Role
 import com.barcraft.app.model.UserProfile
 import com.barcraft.app.ui.lock.findFragmentActivity
 import com.barcraft.app.ui.lock.showCryptoBiometricPrompt
@@ -90,9 +86,9 @@ fun AuthFlow(onContinueAsGuest: () -> Unit) {
     val fingerprintAvailable = remember { context.strongBiometricAvailable() }
 
     // Google: selector de cuentas del sistema -> token -> Firebase.
-    val onGoogle: (Role) -> Unit = { role ->
+    val onGoogle: () -> Unit = {
         vm.onGoogleStarted()
-        scope.launch { vm.onGoogleResult(requestGoogleIdToken(context), role) }
+        scope.launch { vm.onGoogleResult(requestGoogleIdToken(context)) }
     }
 
     // Email + contraseña; si se marca "huella", primero se confirma la huella para cifrar el acceso.
@@ -167,7 +163,7 @@ fun AuthFlow(onContinueAsGuest: () -> Unit) {
                                 onLogin = onLogin,
                                 onFingerprintLogin = onFingerprintLogin,
                                 onForgetFingerprint = vm::forgetFingerprint,
-                                onGoogle = { onGoogle(Role.CLIENTE) },
+                                onGoogle = onGoogle,
                                 resetState = state.reset,
                                 onSendReset = vm::resetPassword,
                                 onResetDismiss = vm::clearPasswordReset,
@@ -381,31 +377,20 @@ private fun GoogleButton(loading: Boolean, onClick: () -> Unit) {
 @Composable
 private fun RegisterForm(
     loading: Boolean,
-    onRegister: (String, String, String, String, Role) -> Unit,
-    onGoogle: (Role) -> Unit,
+    onRegister: (String, String, String, String) -> Unit,
+    onGoogle: () -> Unit,
     onGoLogin: () -> Unit
 ) {
     var name by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var confirm by rememberSaveable { mutableStateOf("") }
-    var role by rememberSaveable { mutableStateOf(Role.BARMAN) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.auth_register_title), style = MaterialTheme.typography.headlineSmall)
-        Text(stringResource(R.string.auth_register_role_question), style = MaterialTheme.typography.labelLarge)
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            Role.selfAssignable.forEachIndexed { i, r ->
-                SegmentedButton(
-                    selected = role == r,
-                    onClick = { role = r },
-                    shape = SegmentedButtonDefaults.itemShape(i, Role.selfAssignable.size),
-                    label = { FitText(stringResource(r.labelRes)) }
-                )
-            }
-        }
+        // Toda cuenta nueva es de Comensal; para ser Barman se pide desde Perfil (#125).
         Text(
-            stringResource(R.string.auth_register_role_hint, stringResource(role.descriptionRes)),
+            stringResource(R.string.auth_register_role_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -413,12 +398,12 @@ private fun RegisterForm(
         AuthField(email, { email = it }, stringResource(R.string.auth_email), Icons.Outlined.Email, KeyboardType.Email)
         PasswordField(password, { password = it }, stringResource(R.string.auth_password_min), ImeAction.Next)
         PasswordField(confirm, { confirm = it }, stringResource(R.string.auth_password_repeat), ImeAction.Done) {
-            onRegister(name, email, password, confirm, role)
+            onRegister(name, email, password, confirm)
         }
-        PrimaryAction(stringResource(R.string.auth_register_button), loading) { onRegister(name, email, password, confirm, role) }
+        PrimaryAction(stringResource(R.string.auth_register_button), loading) { onRegister(name, email, password, confirm) }
         OrDivider()
-        // Con Google no hace falta nombre ni contraseña: se usan los de la cuenta de Google y el rol elegido arriba.
-        GoogleButton(loading) { onGoogle(role) }
+        // Con Google no hace falta nombre ni contraseña: se usan los de la cuenta de Google.
+        GoogleButton(loading, onGoogle)
         TextButton(onClick = onGoLogin, modifier = Modifier.fillMaxWidth()) {
             FitText(stringResource(R.string.auth_go_to_login))
         }

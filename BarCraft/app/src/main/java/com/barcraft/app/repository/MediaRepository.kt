@@ -46,9 +46,9 @@ class MediaRepository(private val db: FirebaseFirestore, context: Context) {
      * Comprime la foto (máx. [MAX_SIDE] px de lado) y la sube. Devuelve el id del archivo.
      * Se guarda una sola versión: guardar otra a calidad completa duplicaría el espacio en Firestore.
      */
-    suspend fun uploadImage(ownerUid: String, source: Uri): String {
+    suspend fun uploadImage(ownerUid: String, source: Uri, private: Boolean = false): String {
         val bytes = withContext(Dispatchers.Default) { compressImage(source) }
-        return upload(ownerUid, bytes, "image/jpeg")
+        return upload(ownerUid, bytes, "image/jpeg", private)
     }
 
     /**
@@ -81,17 +81,18 @@ class MediaRepository(private val db: FirebaseFirestore, context: Context) {
         return upload(ownerUid, bytes, "audio/mp4")
     }
 
-    private suspend fun upload(ownerUid: String, bytes: ByteArray, mime: String): String {
+    /** [private]: solo la ven su dueño y los Admins (p. ej. la foto del título de barman, #125). */
+    private suspend fun upload(ownerUid: String, bytes: ByteArray, mime: String, private: Boolean = false): String {
         val doc = media.document()
-        doc.set(
-            mapOf(
-                "ownerId" to ownerUid,
-                "mime" to mime,
-                "size" to bytes.size,
-                "data" to Blob.fromBytes(bytes),
-                "createdAt" to FieldValue.serverTimestamp()
-            )
-        ).await()
+        val data = mutableMapOf<String, Any>(
+            "ownerId" to ownerUid,
+            "mime" to mime,
+            "size" to bytes.size,
+            "data" to Blob.fromBytes(bytes),
+            "createdAt" to FieldValue.serverTimestamp()
+        )
+        if (private) data["private"] = true
+        doc.set(data).await()
         withContext(Dispatchers.IO) { File(dir, doc.id).writeBytes(bytes) } // quien lo sube ya lo tiene
         return doc.id
     }

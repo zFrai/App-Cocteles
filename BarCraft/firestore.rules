@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Reglas de seguridad de BarCraft (v3.3).
+// Reglas de seguridad de BarCraft (v3.4).
 // Pégalas en Firebase Console > Firestore Database > Reglas > Publicar.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -76,9 +76,10 @@ service cloud.firestore {
       }
 
       allow read: if signedIn();
-      // Al registrarse cada uno crea SU documento como Barman o Comensal (nunca Admin).
+      // Al registrarse cada uno crea SU documento, siempre como Comensal (#125).
+      // Barman lo da un Admin tras revisar una solicitud (barmanRequests).
       allow create: if signedIn() && request.auth.uid == uid
-                    && request.resource.data.role in ['barman', 'cliente']
+                    && request.resource.data.role == 'cliente'
                     && request.resource.data.banned == false
                     && !('tag' in request.resource.data)
                     && !('email' in request.resource.data);
@@ -296,7 +297,11 @@ service cloud.firestore {
 
     // ── Fotos y notas de voz ───────────────────────────────────
     match /media/{mediaId} {
-      allow read: if signedIn();
+      // Los archivos privados (foto del título de barman, #125) solo los ven su dueño y los Admins.
+      allow read: if signedIn()
+                  && (resource.data.get('private', false) != true
+                      || resource.data.ownerId == request.auth.uid
+                      || isAdmin());
       allow create: if active() && request.resource.data.ownerId == request.auth.uid
                     && request.resource.data.data.size() <= 1000000;
       allow delete: if signedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
@@ -324,6 +329,59 @@ service cloud.firestore {
                     && request.resource.data.status in ['resolved', 'dismissed']
                     && request.resource.data.resolvedBy == request.auth.uid;
       allow delete: if isAdmin();
+    }
+
+    // ── Solicitudes para ser Barman (#125, ver BarmanRequestRepository) ──
+    // Una por persona (el id es su uid). Solo la leen su dueño y los Admins: el contacto, el título
+    // y la foto del título son privados. Solo un Admin la acepta o la rechaza.
+    match /barmanRequests/{uid} {
+      function mediaPath(p) { return /databases/$(database)/documents/media/$(p); }
+      // Foto del título: un archivo privado mío de media/.
+      function ownPrivatePhoto(p) {
+        return p is string && p.size() > 0 && p.size() <= 64
+               && exists(mediaPath(p))
+               && get(mediaPath(p)).data.ownerId == uid
+               && get(mediaPath(p)).data.get('private', false) == true;
+      }
+      function text(v, max) { return v is string && v.size() <= max; }
+      // Datos de una solicitud nueva: local o "no trabajo en un local" (entonces título y foto),
+      // y siempre un contacto. Debe coincidir con BarmanRequestRules en model/BarmanRequest.kt.
+      function requestOk() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['name', 'local', 'localAddress', 'noLocal', 'contact', 'title', 'titlePhotoId',
+                                 'links', 'status', 'reason', 'createdAt', 'reviewedAt', 'reviewedBy'])
+               && d.status == 'pending'
+               && d.reason == '' && d.reviewedBy == '' && d.reviewedAt == null
+               && d.createdAt == request.time
+               && text(d.name, 100)
+               && text(d.local, 200) && text(d.localAddress, 200)
+               && text(d.contact, 200) && d.contact.trim().size() > 0
+               && text(d.title, 200) && text(d.links, 300)
+               && d.noLocal is bool
+               && (d.noLocal
+                   ? (d.title.trim().size() > 0 && ownPrivatePhoto(d.titlePhotoId))
+                   : (d.local.trim().size() > 0 && d.titlePhotoId == ''));
+      }
+      function mineAsClient() { return active() && request.auth.uid == uid && me().role == 'cliente'; }
+
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if mineAsClient() && requestOk();
+      // Volver a pedirlo: si se rechazó, solo pasados 180 días desde la revisión (también si un Admin
+      // le quitó el rol de Barman después de aceptarla).
+      allow update: if (mineAsClient() && requestOk()
+                        && (resource.data.status == 'accepted'
+                            || (resource.data.status == 'rejected'
+                                && request.time > resource.data.reviewedAt + duration.value(180, 'd'))))
+                    // Un Admin la acepta o la rechaza (con motivo opcional) y se borra la foto.
+                    || (isAdmin() && request.auth.uid != uid
+                        && resource.data.status == 'pending'
+                        && changed().hasOnly(['status', 'reason', 'reviewedAt', 'reviewedBy', 'titlePhotoId'])
+                        && request.resource.data.status in ['accepted', 'rejected']
+                        && text(request.resource.data.reason, 500)
+                        && request.resource.data.reviewedAt == request.time
+                        && request.resource.data.reviewedBy == request.auth.uid
+                        && request.resource.data.titlePhotoId == '');
+      allow delete: if false;
     }
 
     // ── Comunidad (red social) ─────────────────────────────────

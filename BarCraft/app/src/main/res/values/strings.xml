@@ -127,8 +127,7 @@
     <string name="auth_fingerprint_login_title">Iniciar sesión en BarCraft</string>
     <!-- Registro -->
     <string name="auth_register_title">Crear cuenta</string>
-    <string name="auth_register_role_question">¿Cómo vas a usar BarCraft?</string>
-    <string name="auth_register_role_hint">%1$s. El rol de Admin solo lo puede dar otro Admin.</string>
+    <string name="auth_register_role_hint">Tu cuenta empezará como Comensal. Si eres barman, pídelo después desde Perfil: lo revisa una persona.</string>
     <string name="auth_display_name">Nombre visible</string>
     <string name="auth_password_min">Contraseña (mín. 6)</string>
     <string name="auth_password_repeat">Repite la contraseña</string>
@@ -755,4 +754,54 @@
     </plurals>
     <string name="profile_notify_blocked">Notificaciones desactivadas en el móvil</string>
     <string name="profile_notify_blocked_hint">Toca para activarlas en los ajustes de Android.</string>
+
+    <!-- Solicitud para ser Barman (#125) -->
+    <string name="barman_request_intro">¿Eres barman? Pide el rol de Barman para crear recetas y publicar en Comunidad. Lo revisa una persona.</string>
+    <string name="barman_request_button">Soy barman</string>
+    <string name="barman_request_form_title">Solicitud de barman</string>
+    <string name="barman_request_no_local">No trabajo en un local</string>
+    <string name="barman_request_local">Local donde trabajas *</string>
+    <string name="barman_request_local_address">Dirección o ciudad del local</string>
+    <string name="barman_request_contact">Contacto *</string>
+    <string name="barman_request_contact_hint">Teléfono, email o red social donde podamos confirmarlo</string>
+    <string name="barman_request_title_optional">Título o curso (opcional)</string>
+    <string name="barman_request_title_required">Título o curso *</string>
+    <string name="barman_request_title_photo">Foto del título *</string>
+    <string name="barman_request_add_photo">Añadir foto del título</string>
+    <string name="barman_request_change_photo">Cambiar foto</string>
+    <string name="barman_request_photo_private">Solo la ve el equipo de BarCraft y se borra al revisar la solicitud.</string>
+    <string name="barman_request_links">Redes sociales (opcional)</string>
+    <string name="barman_request_notice_human">La solicitud la revisa una persona, no se valida al instante. Puede tardar algunos días.</string>
+    <string name="barman_request_notice_wait">Si se rechaza, no podrás volver a pedirlo hasta pasados 6 meses. Revisa bien los datos antes de enviarla.</string>
+    <string name="barman_request_notices_read">He leído los avisos</string>
+    <string name="barman_request_missing">Falta: %1$s</string>
+    <string name="barman_request_missing_local">el local</string>
+    <string name="barman_request_missing_contact">el contacto</string>
+    <string name="barman_request_missing_title">el título</string>
+    <string name="barman_request_missing_photo">la foto del título</string>
+    <string name="barman_request_send">Enviar</string>
+    <string name="barman_request_sent">Solicitud enviada</string>
+    <string name="barman_request_failed">No se pudo enviar la solicitud</string>
+    <string name="barman_request_pending">Solicitud enviada el %1$s. La revisa una persona y puede tardar algunos días.</string>
+    <string name="barman_request_rejected">Tu solicitud de barman se ha rechazado.</string>
+    <string name="barman_request_reason">Motivo: %1$s</string>
+    <string name="barman_request_retry_from">Podrás volver a pedirlo a partir del %1$s.</string>
+    <string name="barman_request_accepted">Solicitud aceptada: ya eres Barman.</string>
+    <string name="barman_request_copy_local">Añadir el local a Dónde encontrarme</string>
+    <string name="admin_tab_barman_requests">Solicitudes</string>
+    <string name="admin_tab_barman_requests_count">Solicitudes (%1$d)</string>
+    <string name="admin_no_barman_requests_title">Sin solicitudes</string>
+    <string name="admin_no_barman_requests_message">Aquí aparecen las solicitudes para ser Barman.</string>
+    <string name="admin_barman_local">Local</string>
+    <string name="admin_barman_no_local">No trabaja en un local</string>
+    <string name="admin_barman_contact">Contacto</string>
+    <string name="admin_barman_title">Título</string>
+    <string name="admin_barman_links">Redes</string>
+    <string name="admin_barman_accept">Aceptar</string>
+    <string name="admin_barman_reject">Rechazar</string>
+    <string name="admin_barman_reject_title">¿Rechazar a %1$s?</string>
+    <string name="admin_barman_reject_message">Podrá volver a pedirlo pasados 6 meses. Verá el motivo en su Perfil.</string>
+    <string name="admin_barman_reject_reason">Motivo (opcional)</string>
+    <string name="msg_admin_barman_accepted">%1$s ya es Barman</string>
+    <string name="msg_admin_barman_rejected">Solicitud de %1$s rechazada</string>
 </resources>

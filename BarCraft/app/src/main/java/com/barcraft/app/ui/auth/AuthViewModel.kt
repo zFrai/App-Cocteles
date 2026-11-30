@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.barcraft.app.AppContainer
 import com.barcraft.app.R
 import com.barcraft.app.data.local.BiometricCredentialStore
-import com.barcraft.app.model.Role
 import com.barcraft.app.repository.AuthException
 import com.barcraft.app.utils.Txt
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -66,12 +65,12 @@ class AuthViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    fun register(name: String, email: String, password: String, confirm: String, role: Role) {
+    fun register(name: String, email: String, password: String, confirm: String) {
         if (name.trim().length < 2) return fail(Txt.get(R.string.auth_error_short_name))
         if (!emailRegex.matches(email.trim())) return fail(Txt.get(R.string.auth_error_invalid_email))
         if (password.length < 6) return fail(Txt.get(R.string.auth_error_short_password))
         if (password != confirm) return fail(Txt.get(R.string.auth_error_password_mismatch))
-        run { container.authRepository.register(name, email, password, role) }
+        run { container.authRepository.register(name, email, password) }
     }
 
     // ---------- Google ----------
@@ -79,9 +78,9 @@ class AuthViewModel(private val container: AppContainer) : ViewModel() {
     /** Se está abriendo el selector de cuentas de Google. */
     fun onGoogleStarted() = _state.update { it.copy(loading = true, error = null, info = null) }
 
-    fun onGoogleResult(result: GoogleTokenResult, role: Role) {
+    fun onGoogleResult(result: GoogleTokenResult) {
         when (result) {
-            is GoogleTokenResult.Success -> run { container.authRepository.signInWithGoogle(result.idToken, role) }
+            is GoogleTokenResult.Success -> run { container.authRepository.signInWithGoogle(result.idToken) }
             is GoogleTokenResult.Error -> fail(result.message)
             GoogleTokenResult.Cancelled -> _state.update { it.copy(loading = false) }
         }
