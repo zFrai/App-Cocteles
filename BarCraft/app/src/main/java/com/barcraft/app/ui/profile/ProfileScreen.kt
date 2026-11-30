@@ -53,6 +53,7 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material3.AlertDialog
@@ -97,6 +98,7 @@ import com.barcraft.app.ui.lock.biometricAvailable
 import com.barcraft.app.ui.components.SectionCard
 import com.barcraft.app.ui.components.SectionTitle
 import com.barcraft.app.ui.components.UserAvatar
+import com.barcraft.app.ui.navigation.AppView
 import com.barcraft.app.ui.navigation.LocalAppSession
 import com.barcraft.app.ui.qr.MyQrDialog
 import com.barcraft.app.ui.theme.AppTheme
@@ -247,6 +249,26 @@ fun ProfileScreen(
             if (me != null && !me.isAdmin) item {
                 BarmanRequestSection(me, snackbar) { r ->
                     vm.updateLinks(me.uid, me.links.copy(placeName = r.local, placeAddress = r.localAddress))
+                }
+            }
+
+            // ── Vista Barman / Vista Cliente (#123) ───────────────────
+            if (session.canSwitchView) item {
+                val clientView = session.view == AppView.CLIENTE
+                SectionCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.profile_client_view)) },
+                        supportingContent = {
+                            Text(
+                                if (clientView) stringResource(R.string.profile_client_view_on)
+                                else stringResource(R.string.profile_client_view_off)
+                            )
+                        },
+                        leadingContent = { Icon(Icons.Outlined.SwapHoriz, null) },
+                        trailingContent = { Switch(checked = clientView, onCheckedChange = vm::setClientView) },
+                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                        modifier = Modifier.clickable { vm.setClientView(!clientView) }
+                    )
                 }
             }
 

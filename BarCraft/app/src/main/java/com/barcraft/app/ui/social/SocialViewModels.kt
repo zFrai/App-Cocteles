@@ -19,6 +19,8 @@ import android.net.Uri
 import com.barcraft.app.AppContainer
 import com.barcraft.app.repository.SocialRepository
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -40,9 +42,10 @@ internal fun ViewModel.launchSafely(
     }
 }
 
+/** Comunidad. [me] null = invitado (#123): ve lo público y no puede interactuar. */
 class FeedViewModel(
     private val container: AppContainer,
-    me: UserProfile
+    me: UserProfile?
 ) : ViewModel() {
 
     private val social = container.socialRepository
@@ -55,8 +58,10 @@ class FeedViewModel(
     val recipesProblem: StateFlow<LoadProblem?> = _recipesProblem.asStateFlow()
 
     /** Bloqueados: no se espera a tenerlos para enseñar la lista (al llegar se filtra). */
-    private val blocked = container.friendsRepository.observeSettings(me.uid)
-        .map { it.blocked.toSet() }.onStart { emit(emptySet()) }
+    private val blocked: Flow<Set<String>> =
+        if (me == null) flowOf(emptySet())
+        else container.friendsRepository.observeSettings(me.uid)
+            .map { it.blocked.toSet() }.onStart { emit(emptySet()) }
 
     /** Publicaciones, sin las de personas que he bloqueado. */
     val posts: StateFlow<List<Post>?> =
@@ -70,8 +75,9 @@ class FeedViewModel(
     val recipes: StateFlow<List<SharedRecipe>?> =
         combine(
             container.recipeShareRepository.observeCommunity(
-                me.uid,
-                container.friendsRepository.observeFollowing(me.uid)
+                me?.uid.orEmpty(),
+                if (me == null) flowOf(emptyList())
+                else container.friendsRepository.observeFollowing(me.uid)
                     .map { list -> list.filter { it.accepted }.map { it.followedId }.sorted() }
                     .distinctUntilChanged()
                     // Si no se pueden leer los seguidos, al menos salen las públicas.
@@ -82,11 +88,11 @@ class FeedViewModel(
             .orOnProblem(emptyList()) { _recipesProblem.value = it }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    private val myUid = me.uid
+    private val myUid = me?.uid.orEmpty()
 
     /** Ids de las publicaciones que tengo en Guardados. */
     val savedIds: StateFlow<Set<String>> =
-        social.observeSaved(me.uid).map { list -> list.map { it.postId }.toSet() }
+        (if (me == null) flowOf(emptyList()) else social.observeSaved(me.uid)).map { list -> list.map { it.postId }.toSet() }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
     private val _messages = MutableSharedFlow<String>()

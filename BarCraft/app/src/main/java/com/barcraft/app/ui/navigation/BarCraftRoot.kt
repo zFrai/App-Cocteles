@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,6 +41,8 @@ import com.barcraft.app.ui.chat.RecipeChatPickerScreen
 import com.barcraft.app.model.SharedRecipe
 import com.barcraft.app.ui.chat.PeopleScreen
 import com.barcraft.app.ui.components.AccountRequiredState
+import com.barcraft.app.ui.social.FavoriteDetailScreen
+import com.barcraft.app.ui.social.FavoritesScreen
 import com.barcraft.app.ui.cocktails.CocktailDetailScreen
 import com.barcraft.app.ui.cocktails.CocktailEditorScreen
 import com.barcraft.app.ui.cocktails.CocktailListScreen
@@ -61,19 +64,28 @@ import com.barcraft.app.utils.appViewModel
 fun BarCraftRoot() {
     val sessionVm = appViewModel { SessionViewModel(it) }
     val state by sessionVm.state.collectAsStateWithLifecycle()
+    val clientView by sessionVm.clientView.collectAsStateWithLifecycle()
 
     when (val s = state) {
         SessionState.Loading -> SessionLoadingScreen(onLogout = sessionVm::logout)
         SessionState.SignedOut -> AuthFlow(onContinueAsGuest = sessionVm::continueAsGuest)
         is SessionState.Banned -> BannedScreen(s.profile, onLogout = sessionVm::logout)
         is SessionState.Local -> MainScaffold(
-            session = AppSession(profile = null, firebaseEnabled = s.firebaseEnabled),
+            session = AppSession(
+                profile = null,
+                firebaseEnabled = s.firebaseEnabled,
+                view = viewFor(null, clientView, s.firebaseEnabled)
+            ),
             onLogin = sessionVm::goToLogin,
             onLogout = sessionVm::logout
         )
         is SessionState.SignedIn -> LockGate(s.profile, onLogout = sessionVm::logout) {
             MainScaffold(
-                session = AppSession(profile = s.profile, firebaseEnabled = true),
+                session = AppSession(
+                    profile = s.profile,
+                    firebaseEnabled = true,
+                    view = viewFor(s.profile.role, clientView)
+                ),
                 onLogin = sessionVm::goToLogin,
                 onLogout = sessionVm::logout
             )
@@ -83,11 +95,18 @@ fun BarCraftRoot() {
 
 @Composable
 private fun MainScaffold(session: AppSession, onLogin: () -> Unit, onLogout: () -> Unit) {
+    // Si cambia la vista (un Admin cambia el rol o la persona pasa a la Vista Cliente), se rehace
+    // la navegación con la barra y la pestaña inicial de esa vista, sin reiniciar la app (#123).
+    key(session.view) { MainScaffoldFor(session, onLogin, onLogout) }
+}
+
+@Composable
+private fun MainScaffoldFor(session: AppSession, onLogin: () -> Unit, onLogout: () -> Unit) {
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val current = backStack?.destination
 
-    val tabs = TopDestination.entries
+    val tabs = TopDestination.forView(session.view)
     val showBottomBar = tabs.any { tab -> current?.hierarchy?.any { it.route == tab.route } == true }
 
     CompositionLocalProvider(LocalAppSession provides session) {
@@ -135,7 +154,8 @@ private fun AppNavHost(
     // Una URL o foto compartida desde otra app abre un cóctel nuevo (el editor la recoge).
     val shared by IncomingShare.pending.collectAsStateWithLifecycle()
     LaunchedEffect(shared) {
-        if (shared != null) nav.navigate(Routes.editor()) { launchSingleTop = true }
+        // Solo en la Vista Barman, que es la que tiene recetas propias.
+        if (shared != null && session.canCreateRecipes) nav.navigate(Routes.editor()) { launchSingleTop = true }
     }
     // Al tocar una notificación se abre su chat, perfil o publicación (#115). Solo con cuenta.
     val fromNotification by NotificationRoute.pending.collectAsStateWithLifecycle()
@@ -149,7 +169,7 @@ private fun AppNavHost(
         PendingRecipeShare.recipe = recipe
         nav.navigate(Routes.SEND_RECIPE)
     }
-    NavHost(navController = nav, startDestination = Routes.RECIPES) {
+    NavHost(navController = nav, startDestination = TopDestination.startFor(session.view).route) {
         // ── Recetas (Room, funciona sin conexión) ─────────────────────
         composable(Routes.RECIPES) {
             CocktailListScreen(
@@ -201,13 +221,36 @@ private fun AppNavHost(
                 authorId = entry.arguments?.getString("authorId").orEmpty(),
                 recipeId = entry.arguments?.getString("recipeId").orEmpty(),
                 onBack = { nav.popBackStack() },
-                onSendByChat = sendByChat
+                onSendByChat = sendByChat,
+                onLogin = onLogin
+            )
+        }
+
+        // ── Favoritos (Vista Cliente, #123) ───────────────────────────
+        composable(Routes.FAVORITES) {
+            FavoritesScreen(
+                onLogin = onLogin,
+                onOpen = { nav.navigate(Routes.favorite(it.authorId, it.id)) }
+            )
+        }
+        composable(
+            Routes.FAVORITE,
+            arguments = listOf(
+                navArgument("authorId") { type = NavType.StringType },
+                navArgument("recipeId") { type = NavType.StringType }
+            )
+        ) { entry ->
+            FavoriteDetailScreen(
+                authorId = entry.arguments?.getString("authorId").orEmpty(),
+                recipeId = entry.arguments?.getString("recipeId").orEmpty(),
+                onBack = { nav.popBackStack() }
             )
         }
         composable(Routes.POST, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
             PostDetailScreen(
                 postId = entry.arguments?.getString("id").orEmpty(),
-                onBack = { nav.popBackStack() }
+                onBack = { nav.popBackStack() },
+                onLogin = onLogin
             )
         }
         composable(

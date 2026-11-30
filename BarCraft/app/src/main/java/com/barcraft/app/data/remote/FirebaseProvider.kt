@@ -43,6 +43,8 @@ object Collections {
     const val VOTES = "votes"
     /** Publicaciones guardadas: `users/{uid}/saved/{postId}` (privado). */
     const val SAVED = "saved"
+    /** Favoritos de la Vista Cliente (#123): `users/{uid}/favorites/{autor_receta}`. */
+    const val FAVORITES = "favorites"
     const val MEDIA = "media"
     const val REPORTS = "reports"
     /** Solicitudes para ser Barman (#125): `barmanRequests/{uid}`, solo las ven su dueño y los Admins. */

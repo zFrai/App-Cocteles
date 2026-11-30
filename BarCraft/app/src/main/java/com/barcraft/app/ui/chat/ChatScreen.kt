@@ -87,7 +87,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.barcraft.app.model.ChatMessage
 import com.barcraft.app.model.MessageType
-import com.barcraft.app.model.Permissions
 import com.barcraft.app.model.REACTION_EMOJIS
 import com.barcraft.app.model.ReportReason
 import com.barcraft.app.ui.components.AudioPlayer
@@ -143,8 +142,8 @@ fun ChatScreen(
 
     LaunchedEffect(Unit) { vm.errors.collect { snackbar.showSnackbar(it) } }
 
-    // Guardar recetas recibidas (#114): solo Barman y Admin tienen "Mis recetas".
-    val canSaveRecipes = Permissions.canCreateRecipes(me.role)
+    // Guardar recetas recibidas (#114): solo en la Vista Barman, que es la que tiene "Mis recetas".
+    val canSaveRecipes = LocalAppSession.current.canCreateRecipes
 
     val r = room
     val otherName = r?.otherName(me.uid).orEmpty()

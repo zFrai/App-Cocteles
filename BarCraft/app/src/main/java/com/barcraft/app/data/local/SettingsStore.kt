@@ -29,6 +29,18 @@ class SettingsStore(context: Context) {
         _theme.value = theme
     }
 
+    /**
+     * Barman o Admin viendo la app como Cliente (#123). Se guarda en el móvil y no cambia nada
+     * de la cuenta: solo qué pestañas se ven.
+     */
+    private val _clientView = MutableStateFlow(prefs.getBoolean(KEY_CLIENT_VIEW, false))
+    val clientView: StateFlow<Boolean> = _clientView.asStateFlow()
+
+    fun setClientView(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_CLIENT_VIEW, enabled).apply()
+        _clientView.value = enabled
+    }
+
     fun setGuestMode(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_GUEST, enabled).apply()
         _guestMode.value = enabled
@@ -43,5 +55,6 @@ class SettingsStore(context: Context) {
         const val KEY_THEME = "app_theme"
         const val KEY_GUEST = "guest_mode"
         const val KEY_NOTIF_ASKED = "notifications_asked"
+        const val KEY_CLIENT_VIEW = "client_view"
     }
 }

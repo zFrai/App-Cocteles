@@ -33,6 +33,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -49,15 +50,19 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barcraft.app.model.Comment
 import com.barcraft.app.ui.components.LoadingBox
+import com.barcraft.app.ui.components.rememberLoginPrompt
 import com.barcraft.app.ui.components.UserAvatar
 import com.barcraft.app.ui.navigation.LocalAppSession
 import com.barcraft.app.utils.DateUtils
 import com.barcraft.app.utils.appViewModel
 
 @Composable
-fun PostDetailScreen(postId: String, onBack: () -> Unit) {
+fun PostDetailScreen(postId: String, onBack: () -> Unit, onLogin: () -> Unit = {}) {
     val session = LocalAppSession.current
-    val me = session.profile ?: return
+    // Invitado (#123): lee la publicación y sus comentarios; para comentar o dar me gusta, inicia sesión.
+    val me = session.profile
+    val askLogin = rememberLoginPrompt(onLogin)
+    val likeAction = stringResource(R.string.login_action_like)
     val vm = appViewModel(key = "post_$postId") { PostDetailViewModel(it.socialRepository, postId) }
     val post by vm.post.collectAsStateWithLifecycle()
     val comments by vm.comments.collectAsStateWithLifecycle()
@@ -81,7 +86,11 @@ fun PostDetailScreen(postId: String, onBack: () -> Unit) {
             )
         },
         bottomBar = {
-            Surface(tonalElevation = 3.dp, modifier = Modifier.imePadding()) {
+            if (me == null) Surface(tonalElevation = 3.dp) {
+                TextButton(onClick = onLogin, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
+                    FitText(stringResource(R.string.login_to_comment))
+                }
+            } else Surface(tonalElevation = 3.dp, modifier = Modifier.imePadding()) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = text, onValueChange = { text = it },
@@ -106,10 +115,10 @@ fun PostDetailScreen(postId: String, onBack: () -> Unit) {
               Column {
                 PostCard(
                     post = p,
-                    myUid = me.uid,
+                    myUid = me?.uid.orEmpty(),
                     canModerate = session.isAdmin,
                     onOpen = null,
-                    onLike = { vm.toggleLike(me.uid) },
+                    onLike = { if (me == null) askLogin(likeAction) else vm.toggleLike(me.uid) },
                     onDelete = { vm.deletePost(onBack) },
                     onMessage = null,
                     expandedText = true
@@ -129,7 +138,7 @@ fun PostDetailScreen(postId: String, onBack: () -> Unit) {
             items(comments, key = { it.id }) { c ->
                 CommentRow(
                     comment = c,
-                    canDelete = c.authorId == me.uid || session.isAdmin,
+                    canDelete = (me != null && c.authorId == me.uid) || session.isAdmin,
                     onDelete = { vm.deleteComment(c) }
                 )
             }

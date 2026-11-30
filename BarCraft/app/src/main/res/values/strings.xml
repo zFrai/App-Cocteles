@@ -804,4 +804,26 @@
     <string name="admin_barman_reject_reason">Motivo (opcional)</string>
     <string name="msg_admin_barman_accepted">%1$s ya es Barman</string>
     <string name="msg_admin_barman_rejected">Solicitud de %1$s rechazada</string>
+
+    <!-- Vista Cliente y Vista Barman (#123) -->
+    <string name="tab_favorites">Favoritos</string>
+    <string name="feature_favorites">Favoritos</string>
+    <string name="favorites_title">Favoritos</string>
+    <string name="favorites_subtitle">Los cócteles que has guardado</string>
+    <string name="favorites_empty_title">Aún no tienes favoritos</string>
+    <string name="favorites_empty_message">Guarda cócteles desde Comunidad o desde un chat con el botón de Favoritos.</string>
+    <string name="favorite_add">Añadir a Favoritos</string>
+    <string name="favorite_remove">Quitar de Favoritos</string>
+    <string name="msg_favorite_added">Añadido a Favoritos</string>
+    <string name="msg_favorite_removed">Quitado de Favoritos</string>
+    <string name="login_prompt_title">Inicia sesión para %1$s</string>
+    <string name="login_prompt_message">Sin cuenta puedes mirar todo lo público, pero para interactuar necesitas iniciar sesión.</string>
+    <string name="login_action_favorites">guardar en Favoritos</string>
+    <string name="login_action_like">dar me gusta</string>
+    <string name="login_action_chat">chatear</string>
+    <string name="login_action_save">guardar publicaciones</string>
+    <string name="login_to_comment">Inicia sesión para comentar</string>
+    <string name="profile_client_view">Vista Cliente</string>
+    <string name="profile_client_view_on">Ves la app como un cliente: Comunidad y Favoritos, sin Recetas.</string>
+    <string name="profile_client_view_off">Actívala para ver la app como un cliente. Tus recetas no se tocan.</string>
 </resources>

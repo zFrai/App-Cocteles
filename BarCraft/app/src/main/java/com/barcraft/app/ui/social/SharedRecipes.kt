@@ -6,6 +6,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.barcraft.app.R
 import com.barcraft.app.ui.components.FitText
+import com.barcraft.app.ui.components.rememberLoginPrompt
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -232,7 +233,8 @@ fun SharedRecipeScreen(
     recipeId: String,
     onBack: () -> Unit,
     /** Enviar la receta a un chat (#113). Null sin cuenta. */
-    onSendByChat: ((SharedRecipe) -> Unit)? = null
+    onSendByChat: ((SharedRecipe) -> Unit)? = null,
+    onLogin: () -> Unit = {}
 ) {
     val vm = appViewModel(key = "shared_${authorId}_$recipeId") { SharedRecipeViewModel(it, authorId, recipeId) }
     val state by vm.recipe.collectAsStateWithLifecycle()
@@ -241,7 +243,16 @@ fun SharedRecipeScreen(
     val recipe = state?.getOrNull()
 
     // Valoraciones (#120)
-    val me = LocalAppSession.current.profile
+    val session = LocalAppSession.current
+    val me = session.profile
+    // Vista Cliente (#123): en lugar de "Guardar en mis recetas", Favoritos. El invitado solo mira.
+    val favoriteVm = appViewModel(key = "fav_${me?.uid}_${authorId}_$recipeId") {
+        FavoriteViewModel(it, me?.uid, authorId, recipeId)
+    }
+    val favorite by favoriteVm.favorite.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { favoriteVm.messages.collect { snackbar.showSnackbar(it) } }
+    val askLogin = rememberLoginPrompt(onLogin)
+    val favoritesAction = stringResource(R.string.login_action_favorites)
     val ratingVm = appViewModel(key = "rating_${authorId}_${recipeId}_${me?.uid}") {
         RecipeRatingViewModel(it, authorId, recipeId, me)
     }
@@ -265,11 +276,15 @@ fun SharedRecipeScreen(
             )
         },
         floatingActionButton = {
-            if (recipe != null) ExtendedFloatingActionButton(
-                onClick = { vm.saveCopy(recipe) },
-                icon = { Icon(Icons.Outlined.SaveAlt, null) },
-                text = { FitText(stringResource(R.string.shared_save_copy)) }
-            )
+            if (recipe != null) {
+                if (session.canCreateRecipes) ExtendedFloatingActionButton(
+                    onClick = { vm.saveCopy(recipe) },
+                    icon = { Icon(Icons.Outlined.SaveAlt, null) },
+                    text = { FitText(stringResource(R.string.shared_save_copy)) }
+                ) else FavoriteFab(isFavorite = favorite != null) {
+                    if (me == null) askLogin(favoritesAction) else favoriteVm.toggle(recipe)
+                }
+            }
         }
     ) { padding ->
         when {
