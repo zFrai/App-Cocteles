@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 class ProfileViewModel(private val container: AppContainer) : ViewModel() {
@@ -26,6 +28,19 @@ class ProfileViewModel(private val container: AppContainer) : ViewModel() {
     val messages: SharedFlow<String> = _messages
 
     fun setTheme(theme: AppTheme) = container.settings.setTheme(theme)
+
+    /** Publicaciones, seguidores y seguidos del usuario, para los contadores de la cabecera. */
+    fun stats(uid: String): Flow<ProfileStats> = combine(
+        container.socialRepository.observeByAuthor(uid),
+        container.friendsRepository.observeFollowers(uid),
+        container.friendsRepository.observeFollowing(uid)
+    ) { posts, followers, following ->
+        ProfileStats(
+            posts = posts.size,
+            followers = followers.count { it.accepted },
+            following = following.count { it.accepted }
+        )
+    }.catch { emit(ProfileStats()) }
 
     fun updateProfile(uid: String, name: String, bio: String) {
         if (name.trim().length < 2) {
@@ -123,3 +138,5 @@ class ProfileViewModel(private val container: AppContainer) : ViewModel() {
         onReady(container.cocktailRepository.exportJson())
     }
 }
+
+data class ProfileStats(val posts: Int = 0, val followers: Int = 0, val following: Int = 0)

@@ -553,6 +553,9 @@
     <string name="profile_local_mode">Modo local: Firebase aún no está configurado.</string>
     <string name="profile_login">Iniciar sesión o registrarme</string>
     <string name="profile_my_posts">Mis publicaciones</string>
+    <string name="profile_stat_posts">Publicaciones</string>
+    <string name="profile_stat_followers">Seguidores</string>
+    <string name="profile_stat_following">Siguiendo</string>
     <string name="profile_my_posts_desc">Ver, editar o borrar lo que has publicado</string>
     <string name="profile_saved">Guardados</string>
     <plurals name="profile_saved_updated">

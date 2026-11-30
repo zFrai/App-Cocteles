@@ -1,6 +1,8 @@
 package com.barcraft.app.ui.social
 
 import androidx.compose.ui.res.stringResource
+import com.barcraft.app.ui.motion.AnimatedLikeIcon
+import com.barcraft.app.ui.motion.RollingCounter
 import com.barcraft.app.R
 import com.barcraft.app.ui.components.FitText
 import androidx.compose.foundation.layout.Box
@@ -18,10 +20,8 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LocalBar
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -166,13 +166,15 @@ fun PostCard(
             Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onLike, enabled = myUid != null) {
-                    Icon(
-                        if (liked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, stringResource(R.string.post_like),
-                        tint = if (liked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
+                    AnimatedLikeIcon(
+                        liked = liked,
+                        contentDescription = stringResource(R.string.post_like),
+                        activeColor = MaterialTheme.colorScheme.error,
+                        inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        size = 20.dp
                     )
                     Spacer(Modifier.width(6.dp))
-                    FitText("${post.likes.size}")
+                    RollingCounter(post.likes.size)
                 }
                 TextButton(onClick = { onOpen?.invoke() }, enabled = onOpen != null) {
                     Icon(Icons.AutoMirrored.Outlined.Chat, stringResource(R.string.post_comments), modifier = Modifier.size(20.dp))

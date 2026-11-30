@@ -5,6 +5,8 @@ package com.barcraft.app.ui.social
 import androidx.compose.ui.res.stringResource
 import com.barcraft.app.R
 import com.barcraft.app.ui.components.FitText
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -33,6 +35,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +49,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barcraft.app.model.Comment
+import com.barcraft.app.ui.motion.FloatingBubbles
+import com.barcraft.app.ui.motion.rememberFloatingBubblesState
 import com.barcraft.app.ui.components.LoadingBox
 import com.barcraft.app.ui.components.UserAvatar
 import com.barcraft.app.ui.navigation.LocalAppSession
@@ -61,8 +66,23 @@ fun PostDetailScreen(postId: String, onBack: () -> Unit) {
     val comments by vm.comments.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var text by rememberSaveable { mutableStateOf("") }
+    val bubbles = rememberFloatingBubblesState()
 
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
+
+    // Comentarios de otros que llegan mientras miras la publicación: suben flotando, como en un directo.
+    // Solo los posteriores a abrir la pantalla (los antiguos ya están en la lista).
+    val openedAt = remember { System.currentTimeMillis() - 2_000 }
+    val floated = remember { mutableSetOf<String>() }
+    LaunchedEffect(comments) {
+        comments.filter { it.authorId != me.uid && it.createdAt > openedAt && floated.add(it.id) }
+            .forEach { bubbles.launch(it.text, mine = false, emoji = it.text.isQuickReaction()) }
+    }
+
+    fun send(message: String) {
+        vm.comment(me, message)
+        bubbles.launch(message, mine = true, emoji = message.isQuickReaction())
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -75,7 +95,17 @@ fun PostDetailScreen(postId: String, onBack: () -> Unit) {
         },
         bottomBar = {
             Surface(tonalElevation = 3.dp, modifier = Modifier.imePadding()) {
-                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+              Column {
+                // Reacciones rápidas: se publican como comentario y salen flotando.
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    QuickReactions.forEach { emoji ->
+                        TextButton(onClick = { send(emoji) }) { Text(emoji, style = MaterialTheme.typography.titleLarge) }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = text, onValueChange = { text = it },
                         placeholder = { Text(stringResource(R.string.post_comment_hint)) },
@@ -85,16 +115,18 @@ fun PostDetailScreen(postId: String, onBack: () -> Unit) {
                     )
                     Spacer(Modifier.width(8.dp))
                     FilledIconButton(
-                        onClick = { vm.comment(me, text); text = "" },
+                        onClick = { send(text); text = "" },
                         enabled = text.isNotBlank()
                     ) { Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.action_send)) }
                 }
+              }
             }
         }
     ) { padding ->
         val p = post
         if (p == null) { LoadingBox(Modifier.padding(padding)); return@Scaffold }
-        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp)) {
+        Box(Modifier.fillMaxSize().padding(padding)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
             item {
               Column {
                 PostCard(
@@ -120,15 +152,25 @@ fun PostDetailScreen(postId: String, onBack: () -> Unit) {
                 )
             }
             items(comments, key = { it.id }) { c ->
-                CommentRow(
-                    comment = c,
-                    canDelete = c.authorId == me.uid || session.isAdmin,
-                    onDelete = { vm.deleteComment(c) }
-                )
+                // animateItem: los comentarios nuevos entran deslizándose y los borrados se desvanecen.
+                Box(Modifier.animateItem()) {
+                    CommentRow(
+                        comment = c,
+                        canDelete = c.authorId == me.uid || session.isAdmin,
+                        onDelete = { vm.deleteComment(c) }
+                    )
+                }
             }
+        }
+        FloatingBubbles(bubbles, Modifier.fillMaxSize())
         }
     }
 }
+
+/** Emojis de reacción rápida bajo el campo de comentario. */
+private val QuickReactions = listOf("🍸", "🔥", "👏", "😍", "🥂")
+
+private fun String.isQuickReaction() = trim() in QuickReactions
 
 @Composable
 private fun CommentRow(comment: Comment, canDelete: Boolean, onDelete: () -> Unit) {
