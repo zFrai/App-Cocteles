@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.barcraft.app.AppContainer
 import com.barcraft.app.R
+import com.barcraft.app.model.Follow
 import com.barcraft.app.model.NotificationPrefs
 import com.barcraft.app.model.ProfileLinks
 import com.barcraft.app.model.UserProfile
@@ -35,13 +36,7 @@ class ProfileViewModel(private val container: AppContainer) : ViewModel() {
         container.socialRepository.observeByAuthor(uid),
         container.friendsRepository.observeFollowers(uid),
         container.friendsRepository.observeFollowing(uid)
-    ) { posts, followers, following ->
-        ProfileStats(
-            posts = posts.size,
-            followers = followers.count { it.accepted },
-            following = following.count { it.accepted }
-        )
-    }.catch { emit(ProfileStats()) }
+    ) { posts, followers, following -> profileStatsOf(posts.size, followers, following) }.catch { emit(ProfileStats()) }
 
     /** Barman o Admin: ver la app como Cliente (#123). */
     fun setClientView(enabled: Boolean) = container.settings.setClientView(enabled)
@@ -169,3 +164,10 @@ class ProfileViewModel(private val container: AppContainer) : ViewModel() {
 }
 
 data class ProfileStats(val posts: Int = 0, val followers: Int = 0, val following: Int = 0)
+
+/** Solo cuentan los seguimientos aceptados: las solicitudes pendientes a cuentas privadas no. */
+internal fun profileStatsOf(posts: Int, followers: List<Follow>, following: List<Follow>) = ProfileStats(
+    posts = posts,
+    followers = followers.count { it.accepted },
+    following = following.count { it.accepted }
+)

@@ -40,14 +40,34 @@ class FloatingBubblesState {
     fun launch(text: String, mine: Boolean, emoji: Boolean = false) {
         if (text.isBlank()) return
         // Como mucho 8 a la vez, para no tapar la pantalla si llegan muchos comentarios.
-        if (bubbles.size >= 8) bubbles.removeAt(0)
+        if (bubbles.size >= MAX_BUBBLES) bubbles.removeAt(0)
         bubbles += FloatingBubble(nextId++, text.trim(), mine, emoji)
     }
 
     internal fun remove(id: Long) {
         bubbles.removeAll { it.id == id }
     }
+
+    companion object {
+        const val MAX_BUBBLES = 8
+    }
 }
+
+/** Emojis de reacción rápida bajo el campo de comentario. */
+val QuickReactions = listOf("🍸", "🔥", "👏", "😍", "🥂")
+
+/** Un comentario que es solo una reacción rápida se dibuja como emoji grande, sin burbuja. */
+fun String.isQuickReaction() = trim() in QuickReactions
+
+/**
+ * Transparencia de una burbuja según su avance [p] (0..1): aparece rápido (primer 12 %),
+ * flota opaca y se apaga en el último tercio.
+ */
+internal fun bubbleAlpha(p: Float): Float = when {
+    p < 0.12f -> p / 0.12f
+    p > 0.66f -> (1f - p) / 0.34f
+    else -> 1f
+}.coerceIn(0f, 1f)
 
 @Composable
 fun rememberFloatingBubblesState() = remember { FloatingBubblesState() }
@@ -119,12 +139,7 @@ private fun FlyingBubble(bubble: FloatingBubble, travel: Float, modifier: Modifi
                 val p = progress.value
                 translationY = -travel * p
                 translationX = -laneOffset + sin(p * 3f * PI.toFloat() + swayPhase) * sway
-                // Aparece rápido (primer 12 %), flota, y se apaga en el último tercio.
-                alpha = when {
-                    p < 0.12f -> p / 0.12f
-                    p > 0.66f -> (1f - p) / 0.34f
-                    else -> 1f
-                }
+                alpha = bubbleAlpha(p)
                 val s = if (p < 0.12f) 0.6f + 0.4f * (p / 0.12f) else 1f
                 scaleX = s
                 scaleY = s

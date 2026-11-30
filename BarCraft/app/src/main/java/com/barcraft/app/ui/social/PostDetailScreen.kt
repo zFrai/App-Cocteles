@@ -53,6 +53,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barcraft.app.model.Comment
 import com.barcraft.app.ui.motion.FloatingBubbles
+import com.barcraft.app.ui.motion.QuickReactions
+import com.barcraft.app.ui.motion.isQuickReaction
 import com.barcraft.app.ui.motion.rememberFloatingBubblesState
 import com.barcraft.app.model.ReportSubject
 import com.barcraft.app.model.ReportTarget
@@ -90,7 +92,7 @@ fun PostDetailScreen(postId: String, onBack: () -> Unit, onLogin: () -> Unit = {
     val openedAt = remember { System.currentTimeMillis() - 2_000 }
     val floated = remember { mutableSetOf<String>() }
     LaunchedEffect(comments) {
-        comments.filter { it.authorId != me?.uid && it.createdAt > openedAt && floated.add(it.id) }
+        incomingComments(comments, me?.uid, openedAt, floated)
             .forEach { bubbles.launch(it.text, mine = false, emoji = it.text.isQuickReaction()) }
     }
 
@@ -196,10 +198,12 @@ fun PostDetailScreen(postId: String, onBack: () -> Unit, onLogin: () -> Unit = {
     }
 }
 
-/** Emojis de reacción rápida bajo el campo de comentario. */
-private val QuickReactions = listOf("🍸", "🔥", "👏", "😍", "🥂")
-
-private fun String.isQuickReaction() = trim() in QuickReactions
+/**
+ * Comentarios que deben subir flotando: los de otras personas escritos después de abrir la
+ * publicación y que aún no han flotado. Marca en [floated] los que devuelve, para no repetirlos.
+ */
+internal fun incomingComments(comments: List<Comment>, myUid: String?, openedAt: Long, floated: MutableSet<String>): List<Comment> =
+    comments.filter { it.authorId != myUid && it.createdAt > openedAt && floated.add(it.id) }
 
 @Composable
 private fun CommentRow(comment: Comment, canDelete: Boolean, onDelete: () -> Unit, onReport: (() -> Unit)? = null) {

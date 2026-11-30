@@ -27,8 +27,11 @@ import androidx.navigation.NavBackStackEntry
  */
 class NavMotion(private val isTopLevel: (String?) -> Boolean) {
 
+    /** Cambio entre dos pestañas de la barra inferior (fundido) en vez de abrir un detalle (deslizar). */
+    fun isTabSwitch(fromRoute: String?, toRoute: String?): Boolean = isTopLevel(fromRoute) && isTopLevel(toRoute)
+
     private fun AnimatedContentTransitionScope<NavBackStackEntry>.betweenTabs(): Boolean =
-        isTopLevel(initialState.destination.route) && isTopLevel(targetState.destination.route)
+        isTabSwitch(initialState.destination.route, targetState.destination.route)
 
     val enter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
         if (betweenTabs()) fadeIn(tween(Motion.SHORT, delayMillis = 60))
