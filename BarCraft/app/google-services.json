@@ -1,0 +1,55 @@
+{
+  "project_info": {
+    "project_number": "425283910356",
+    "project_id": "barcraft-206a7",
+    "storage_bucket": "barcraft-206a7.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:425283910356:android:3304cf5111c9811da79941",
+        "android_client_info": {
+          "package_name": "com.barcraft.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "425283910356-jijvvp2g95g14fsm19j5a73qa7tq37cr.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.barcraft.app",
+            "certificate_hash": "dd014e6884685f87297290412f0af9c75beaf5b1"
+          }
+        },
+        {
+          "client_id": "425283910356-kst889fhjtippa9ek9cd9uhignf57fjt.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.barcraft.app",
+            "certificate_hash": "27e0a0648147dbdedd99a3cea1fb829a23a31f6f"
+          }
+        },
+        {
+          "client_id": "425283910356-bl4hkp64u5ps8mkl0v2e7s4321sppspp.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDXphWmSvTbmX6-9pNOyxFr8nW-TnyF6VA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "425283910356-bl4hkp64u5ps8mkl0v2e7s4321sppspp.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
