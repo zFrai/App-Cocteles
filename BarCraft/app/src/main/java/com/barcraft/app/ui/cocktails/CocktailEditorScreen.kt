@@ -2,6 +2,8 @@
 
 package com.barcraft.app.ui.cocktails
 
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import com.barcraft.app.R
 import com.barcraft.app.ui.components.FitText
@@ -400,9 +402,9 @@ private fun ToggleItem(title: String, subtitle: String, checked: Boolean, onChan
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = { Text(subtitle) },
-        trailingContent = { Switch(checked = checked, onCheckedChange = onChange) },
+        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        modifier = Modifier.clickable { onChange(!checked) }
+        modifier = Modifier.toggleable(checked, role = Role.Switch, onValueChange = onChange)
     )
 }
 

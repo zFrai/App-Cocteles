@@ -2,7 +2,7 @@ package com.barcraft.app.ui.profile
 
 import android.net.Uri
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role as SemanticsRole
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -248,11 +249,11 @@ private fun BarmanRequestDialog(
 
                 // Local (obligatorio salvo "No trabajo en un local")
                 Row(
-                    Modifier.fillMaxWidth().clickable { noLocal = !noLocal },
+                    Modifier.fillMaxWidth().toggleable(noLocal, role = SemanticsRole.Switch) { noLocal = it },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(stringResource(R.string.barman_request_no_local), Modifier.weight(1f))
-                    Switch(checked = noLocal, onCheckedChange = { noLocal = it })
+                    Switch(checked = noLocal, onCheckedChange = null)
                 }
                 if (!noLocal) {
                     OutlinedTextField(
@@ -318,10 +319,10 @@ private fun BarmanRequestDialog(
                     }
                 }
                 Row(
-                    Modifier.fillMaxWidth().clickable { noticesRead = !noticesRead },
+                    Modifier.fillMaxWidth().toggleable(noticesRead, role = SemanticsRole.Checkbox) { noticesRead = it },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Checkbox(checked = noticesRead, onCheckedChange = { noticesRead = it })
+                    Checkbox(checked = noticesRead, onCheckedChange = null)
                     Text(stringResource(R.string.barman_request_notices_read))
                 }
 
