@@ -96,6 +96,7 @@ fun FeedScreen(
         val likeAction = stringResource(R.string.login_action_like)
         val chatAction = stringResource(R.string.login_action_chat)
         val saveAction = stringResource(R.string.login_action_save)
+        val report = rememberContentReport(snackbar, onLogin)
         val posts by vm.posts.collectAsStateWithLifecycle()
         val recipes by vm.recipes.collectAsStateWithLifecycle()
         val recipesProblem by vm.recipesProblem.collectAsStateWithLifecycle()
@@ -145,7 +146,8 @@ fun FeedScreen(
                             onMessage = { if (me == null) askLogin(chatAction) else vm.messageAuthor(me, post, onMessageUser) },
                             saved = post.id in savedIds,
                             onToggleSave = { if (me == null) askLogin(saveAction) else vm.toggleSave(post) },
-                            onEdit = { toEdit = post }
+                            onEdit = { toEdit = post },
+                            onReport = { report(post.reportSubject()) }
                         )
                     }
                 }

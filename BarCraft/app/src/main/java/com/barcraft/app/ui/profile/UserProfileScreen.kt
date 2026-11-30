@@ -44,6 +44,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barcraft.app.R
+import com.barcraft.app.model.ReportSubject
+import com.barcraft.app.model.ReportTarget
+import com.barcraft.app.ui.social.rememberContentReport
+import androidx.compose.material.icons.outlined.Flag
 import com.barcraft.app.model.FollowState
 import com.barcraft.app.model.UserProfile
 import com.barcraft.app.ui.chat.PeopleViewModel
@@ -73,6 +77,7 @@ fun UserProfileScreen(uid: String, onBack: () -> Unit, onOpenChat: (roomId: Stri
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
     val person = people.byUid(uid)
+    val report = rememberContentReport(snackbar, onLogin = {})
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -80,7 +85,13 @@ fun UserProfileScreen(uid: String, onBack: () -> Unit, onOpenChat: (roomId: Stri
         topBar = {
             TopAppBar(
                 title = { FitText(person?.profile?.name ?: stringResource(R.string.user_profile_title)) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } }
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } },
+                actions = {
+                    // Denunciar el perfil (#116).
+                    if (person != null && uid != me.uid) IconButton(onClick = {
+                        report(ReportSubject(ReportTarget.USER, uid, uid, person.profile.name, preview = person.profile.bio))
+                    }) { Icon(Icons.Outlined.Flag, stringResource(R.string.report_title_user, person.profile.name)) }
+                }
             )
         }
     ) { padding ->

@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LocalBar
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -66,7 +67,9 @@ fun PostCard(
     saved: Boolean = false,
     onToggleSave: (() -> Unit)? = null,
     /** Editar el texto (solo el autor). Null = no se ofrece. */
-    onEdit: (() -> Unit)? = null
+    onEdit: (() -> Unit)? = null,
+    /** Denunciar la publicación (#116, solo las de otros). Null = no se ofrece. */
+    onReport: (() -> Unit)? = null
 ) {
     var menu by remember { mutableStateOf(false) }
     val isMine = post.authorId == myUid
@@ -98,7 +101,7 @@ fun PostCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                if (isMine || canModerate) Box {
+                if (isMine || canModerate || onReport != null) Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.post_options)) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         if (isMine && onEdit != null) DropdownMenuItem(
@@ -106,10 +109,15 @@ fun PostCard(
                             leadingIcon = { Icon(Icons.Outlined.Edit, null) },
                             onClick = { menu = false; onEdit() }
                         )
-                        DropdownMenuItem(
+                        if (isMine || canModerate) DropdownMenuItem(
                             text = { FitText(if (isMine) stringResource(R.string.action_delete) else stringResource(R.string.post_delete_moderation)) },
                             leadingIcon = { Icon(Icons.Outlined.Delete, null) },
                             onClick = { menu = false; onDelete() }
+                        )
+                        if (!isMine && onReport != null) DropdownMenuItem(
+                            text = { FitText(stringResource(R.string.report_action)) },
+                            leadingIcon = { Icon(Icons.Outlined.Flag, null) },
+                            onClick = { menu = false; onReport() }
                         )
                     }
                 }

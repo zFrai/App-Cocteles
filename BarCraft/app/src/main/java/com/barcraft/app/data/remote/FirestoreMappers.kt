@@ -12,6 +12,7 @@ import com.barcraft.app.model.PrivateSettings
 import com.barcraft.app.model.Post
 import com.barcraft.app.model.ProfileLinks
 import com.barcraft.app.model.Report
+import com.barcraft.app.model.ReportTarget
 import com.barcraft.app.model.ReportReason
 import com.barcraft.app.model.ReportStatus
 import com.barcraft.app.model.RecipeVisibility
@@ -153,7 +154,10 @@ fun DocumentSnapshot.toReport(): Report = Report(
     messageId = getString("messageId").orEmpty(),
     messageText = getString("messageText").orEmpty(),
     status = ReportStatus.from(getString("status")),
-    createdAt = millis("createdAt")
+    createdAt = millis("createdAt"),
+    target = ReportTarget.from(getString("targetType"), getString("messageId").orEmpty()),
+    targetId = getString("targetId").orEmpty(),
+    postId = getString("postId").orEmpty()
 )
 
 fun DocumentSnapshot.toSharedRecipe(): SharedRecipe =

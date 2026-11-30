@@ -493,7 +493,6 @@
     <string name="chat_quoted_message">“%1$s”</string>
     <string name="chat_report_question">¿Qué ocurre?</string>
     <string name="chat_report_details">Detalles (opcional)</string>
-    <string name="chat_report_anonymous">%1$s no sabrá quién le ha denunciado. Si además no quieres hablar con esta persona, bloquéala desde Chats.</string>
     <string name="chat_report_send">Enviar denuncia</string>
     <string name="chat_recording">"Grabando  %1$s"</string>
     <string name="chat_send_voice">Enviar nota de voz</string>
@@ -826,4 +825,18 @@
     <string name="profile_client_view">Vista Cliente</string>
     <string name="profile_client_view_on">Ves la app como un cliente: Comunidad y Favoritos, sin Recetas.</string>
     <string name="profile_client_view_off">Actívala para ver la app como un cliente. Tus recetas no se tocan.</string>
+
+    <!-- Denunciar cualquier contenido (#116) -->
+    <string name="report_action">Denunciar</string>
+    <string name="report_target_user">Perfil</string>
+    <string name="report_target_message">Mensaje de chat</string>
+    <string name="report_target_post">Publicación</string>
+    <string name="report_target_comment">Comentario</string>
+    <string name="report_target_recipe">Receta</string>
+    <string name="report_title_user">Denunciar a %1$s</string>
+    <string name="report_title_post">Denunciar publicación</string>
+    <string name="report_title_comment">Denunciar comentario</string>
+    <string name="report_title_recipe">Denunciar receta</string>
+    <string name="report_anonymous">%1$s no sabrá quién le ha denunciado. Lo revisa el equipo de BarCraft.</string>
+    <string name="login_action_report">denunciar</string>
 </resources>

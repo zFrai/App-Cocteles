@@ -4,6 +4,7 @@ package com.barcraft.app.ui.chat
 
 import androidx.compose.ui.res.stringResource
 import com.barcraft.app.R
+import com.barcraft.app.ui.components.ReportDialog
 import com.barcraft.app.ui.components.FitText
 import android.Manifest
 import android.content.pm.PackageManager
@@ -29,7 +30,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -55,7 +55,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -299,8 +298,9 @@ fun ChatScreen(
 
     reporting?.let { draft ->
         ReportDialog(
-            otherName = otherName,
-            message = draft.message,
+            title = if (draft.message != null) stringResource(R.string.chat_report_message) else stringResource(R.string.chat_report_user, otherName),
+            reportedName = otherName,
+            quoted = draft.message?.preview,
             onDismiss = { reporting = null },
             onSend = { reason, details ->
                 vm.report(reason, details, draft.message)
@@ -323,73 +323,6 @@ fun ChatScreen(
 
 /** Denuncia que se está preparando. [message] = null si se denuncia a la persona en general. */
 private data class ReportDraft(val message: ChatMessage?)
-
-/** Elegir motivo y, si se quiere, añadir detalles. La denuncia le llega al Admin. */
-@Composable
-private fun ReportDialog(
-    otherName: String,
-    message: ChatMessage?,
-    onDismiss: () -> Unit,
-    onSend: (ReportReason, String) -> Unit
-) {
-    var reason by rememberSaveable { mutableStateOf<ReportReason?>(null) }
-    var details by rememberSaveable { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Outlined.Flag, null, tint = MaterialTheme.colorScheme.error) },
-        title = { Text(if (message != null) stringResource(R.string.chat_report_message) else stringResource(R.string.chat_report_user, otherName)) },
-        text = {
-            Column {
-                if (message != null) {
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
-                    ) {
-                        Text(
-                            stringResource(R.string.chat_quoted_message, message.preview),
-                            maxLines = 3,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(8.dp)
-                        )
-                    }
-                }
-                Text(stringResource(R.string.chat_report_question), style = MaterialTheme.typography.titleSmall)
-                ReportReason.entries.forEach { option ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .selectable(selected = reason == option, onClick = { reason = option })
-                            .padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(selected = reason == option, onClick = { reason = option })
-                        Text(stringResource(option.labelRes), style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                OutlinedTextField(
-                    value = details,
-                    onValueChange = { if (it.length <= 500) details = it },
-                    label = { Text(stringResource(R.string.chat_report_details)) },
-                    maxLines = 4,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                )
-                Text(
-                    stringResource(R.string.chat_report_anonymous, otherName),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = reason != null, onClick = { reason?.let { onSend(it, details) } }) {
-                FitText(stringResource(R.string.chat_report_send), color = if (reason != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { FitText(stringResource(R.string.action_cancel)) } }
-    )
-}
 
 @Composable
 private fun RecordingBar(elapsed: () -> Long, onCancel: () -> Unit, onSend: () -> Unit) {

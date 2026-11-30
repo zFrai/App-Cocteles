@@ -28,9 +28,39 @@ enum class ReportStatus(val id: String) {
     }
 }
 
+/** Qué se denuncia (#116). Se guarda como texto en `targetType`. */
+enum class ReportTarget(val id: String, @StringRes val labelRes: Int) {
+    USER("user", R.string.report_target_user),
+    MESSAGE("message", R.string.report_target_message),
+    POST("post", R.string.report_target_post),
+    COMMENT("comment", R.string.report_target_comment),
+    RECIPE("recipe", R.string.report_target_recipe);
+
+    companion object {
+        /** Las denuncias de antes de #116 no tienen tipo: eran de un chat (mensaje o persona). */
+        fun from(id: String?, messageId: String = ""): ReportTarget =
+            entries.firstOrNull { it.id == id } ?: if (messageId.isNotBlank()) MESSAGE else USER
+    }
+}
+
 /**
- * Denuncia de un usuario a otro desde un chat (`reports/{id}`).
- * Solo la ve el Admin, en la pestaña "Denuncias" de su panel.
+ * Lo que se va a denunciar: quién es el autor y cómo encontrarlo.
+ * [postId] solo para comentarios; [roomId] solo para mensajes o personas denunciadas desde un chat.
+ */
+data class ReportSubject(
+    val target: ReportTarget,
+    val targetId: String,
+    val reportedId: String,
+    val reportedName: String,
+    val roomId: String = "",
+    val postId: String = "",
+    /** Copia del texto denunciado, por si su autor lo borra. */
+    val preview: String = ""
+)
+
+/**
+ * Denuncia (`reports/{id}`): de una persona, un mensaje de chat, una publicación, un comentario
+ * o una receta compartida (#116). Solo la ve el Admin, en la pestaña "Denuncias" de su panel.
  */
 data class Report(
     val id: String,
@@ -45,5 +75,10 @@ data class Report(
     val messageId: String = "",
     val messageText: String = "",
     val status: ReportStatus = ReportStatus.OPEN,
-    val createdAt: Long = 0L
+    val createdAt: Long = 0L,
+    val target: ReportTarget = ReportTarget.from(null, messageId),
+    /** Id de lo denunciado (persona, mensaje, publicación, comentario o receta). */
+    val targetId: String = "",
+    /** Publicación del comentario denunciado. */
+    val postId: String = ""
 )
