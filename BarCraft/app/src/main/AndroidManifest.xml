@@ -6,6 +6,8 @@
     <!-- Notas de voz del chat -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Avisos de mensajes, seguidores y comentarios (#115) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- La cámara es opcional: la app funciona en móviles sin cámara -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -32,6 +34,17 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Compartir una URL o una foto con BarCraft: crea un cóctel nuevo con esa imagen. -->
+            <intent-filter android:label="@string/share_target_label">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter android:label="@string/share_target_label">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
 

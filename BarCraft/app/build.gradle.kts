@@ -30,12 +30,16 @@ android {
         versionCode = 3
         versionName = "1.3.0"
 
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
         buildConfigField("String", "GIPHY_API_KEY", "\"${secrets.getProperty("GIPHY_API_KEY", "")}\"")
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 (#76): reduce el APK y ofusca el código. Reglas propias en proguard-rules.pro.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -49,6 +53,14 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
+    }
+    // Los esquemas exportados por Room (app/schemas) se usan en los tests de migración.
+    sourceSets {
+        getByName("androidTest").assets.srcDir("$projectDir/schemas")
+    }
+    testOptions {
+        // Robolectric necesita los recursos de Android en los tests unitarios.
+        unitTests.isIncludeAndroidResources = true
     }
     buildFeatures {
         compose = true
@@ -79,6 +91,17 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
+    // Tests unitarios (se ejecutan en el PC, sin móvil): ./gradlew testDebugUnitTest
+    testImplementation(libs.junit)
+    // Robolectric: Room y SharedPreferences en tests unitarios, sin emulador
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+
+    androidTestImplementation(libs.androidx.room.testing)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
 
     // Imágenes y GIFs
     implementation(libs.coil.compose)

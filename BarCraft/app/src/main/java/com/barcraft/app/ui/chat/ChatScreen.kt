@@ -4,6 +4,7 @@ package com.barcraft.app.ui.chat
 
 import androidx.compose.ui.res.stringResource
 import com.barcraft.app.R
+import com.barcraft.app.ui.components.ReportDialog
 import com.barcraft.app.ui.components.FitText
 import android.Manifest
 import android.content.pm.PackageManager
@@ -29,7 +30,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -55,7 +55,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -64,6 +63,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import com.barcraft.app.notifications.NotificationRoute
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -77,7 +78,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
@@ -96,15 +96,28 @@ import com.barcraft.app.ui.components.formatDuration
 import com.barcraft.app.ui.components.rememberPhotoPicker
 import com.barcraft.app.ui.navigation.LocalAppSession
 import com.barcraft.app.utils.DateUtils
+import com.barcraft.app.utils.appContainer
 import com.barcraft.app.utils.appViewModel
 import kotlinx.coroutines.delay
 
 /** Conversación en tiempo real: texto, fotos, notas de voz, GIFs, stickers y reacciones. */
 @Composable
-fun ChatScreen(roomId: String, onBack: () -> Unit) {
+fun ChatScreen(
+    roomId: String,
+    onBack: () -> Unit,
+    onOpenRecipe: (messageId: String) -> Unit = {},
+    onOpenProfile: ((uid: String) -> Unit)? = null
+) {
     val me = LocalAppSession.current.profile ?: return
     val context = LocalContext.current
     val vm = appViewModel(key = "room_$roomId") { ChatRoomViewModel(it, roomId, me) }
+    // Mientras el chat está abierto no se avisa de sus mensajes, y se quita su notificación (#115).
+    val notifier = appContainer().notifier
+    DisposableEffect(roomId) {
+        NotificationRoute.openRoomId = roomId
+        notifier.clearChat(roomId)
+        onDispose { if (NotificationRoute.openRoomId == roomId) NotificationRoute.openRoomId = null }
+    }
     val room by vm.room.collectAsStateWithLifecycle()
     val messages by vm.messages.collectAsStateWithLifecycle()
     val uploading by vm.uploading.collectAsStateWithLifecycle()
@@ -115,6 +128,7 @@ fun ChatScreen(roomId: String, onBack: () -> Unit) {
     var selected by remember { mutableStateOf<ChatMessage?>(null) }
     var viewer by remember { mutableStateOf<String?>(null) }
     var giphyOpen by remember { mutableStateOf(false) }
+    val giphyConfigured = appContainer().giphyRepository.isConfigured
     var menuOpen by remember { mutableStateOf(false) }
     /** Denuncia en curso: null = cerrada. El mensaje dentro es opcional (denuncia de la persona en general). */
     var reporting by remember { mutableStateOf<ReportDraft?>(null) }
@@ -126,6 +140,9 @@ fun ChatScreen(roomId: String, onBack: () -> Unit) {
 
     LaunchedEffect(Unit) { vm.errors.collect { snackbar.showSnackbar(it) } }
 
+    // Guardar recetas recibidas (#114): solo en la Vista Barman, que es la que tiene "Mis recetas".
+    val canSaveRecipes = LocalAppSession.current.canCreateRecipes
+
     val r = room
     val otherName = r?.otherName(me.uid).orEmpty()
     val blocked = r?.isBlocked == true
@@ -136,7 +153,11 @@ fun ChatScreen(roomId: String, onBack: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    val other = r?.otherId(me.uid)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = if (other != null && onOpenProfile != null) Modifier.clickable { onOpenProfile(other) } else Modifier
+                    ) {
                         UserAvatar(otherName.ifBlank { "?" }, size = 36.dp, uid = r?.otherId(me.uid))
                         Spacer(Modifier.width(12.dp))
                         FitText(otherName)
@@ -178,7 +199,10 @@ fun ChatScreen(roomId: String, onBack: () -> Unit) {
                         )
                         else -> Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = { photoPicker.choose() }) { Icon(Icons.Outlined.AddPhotoAlternate, stringResource(R.string.chat_photo)) }
-                            IconButton(onClick = { giphyOpen = true }) { Icon(Icons.Outlined.Gif, stringResource(R.string.chat_gifs_and_stickers)) }
+                            // Sin clave de GIPHY (secrets.properties) no se enseña un selector que solo daría error.
+                            if (giphyConfigured) {
+                                IconButton(onClick = { giphyOpen = true }) { Icon(Icons.Outlined.Gif, stringResource(R.string.chat_gifs_and_stickers)) }
+                            }
                             OutlinedTextField(
                                 value = text, onValueChange = { text = it },
                                 placeholder = { Text(stringResource(R.string.chat_message_hint)) },
@@ -225,7 +249,9 @@ fun ChatScreen(roomId: String, onBack: () -> Unit) {
                         myUid = me.uid,
                         onLongPress = { selected = msg },
                         onReactionTap = { emoji -> vm.react(msg, emoji) },
-                        onOpenImage = { viewer = it }
+                        onOpenImage = { viewer = it },
+                        onOpenRecipe = { onOpenRecipe(msg.id) },
+                        onSaveRecipe = if (canSaveRecipes && msg.senderId != me.uid) ({ vm.saveRecipe(msg) }) else null
                     )
                 }
             }
@@ -249,7 +275,7 @@ fun ChatScreen(roomId: String, onBack: () -> Unit) {
                                     .background(if (mineSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
                                     .clickable { vm.react(msg, emoji); selected = null },
                                 contentAlignment = Alignment.Center
-                            ) { Text(emoji, fontSize = 18.sp) }
+                            ) { Text(emoji, style = MaterialTheme.typography.titleMedium) }
                         }
                     }
                 }
@@ -271,8 +297,9 @@ fun ChatScreen(roomId: String, onBack: () -> Unit) {
 
     reporting?.let { draft ->
         ReportDialog(
-            otherName = otherName,
-            message = draft.message,
+            title = if (draft.message != null) stringResource(R.string.chat_report_message) else stringResource(R.string.chat_report_user, otherName),
+            reportedName = otherName,
+            quoted = draft.message?.preview,
             onDismiss = { reporting = null },
             onSend = { reason, details ->
                 vm.report(reason, details, draft.message)
@@ -296,73 +323,6 @@ fun ChatScreen(roomId: String, onBack: () -> Unit) {
 /** Denuncia que se está preparando. [message] = null si se denuncia a la persona en general. */
 private data class ReportDraft(val message: ChatMessage?)
 
-/** Elegir motivo y, si se quiere, añadir detalles. La denuncia le llega al Admin. */
-@Composable
-private fun ReportDialog(
-    otherName: String,
-    message: ChatMessage?,
-    onDismiss: () -> Unit,
-    onSend: (ReportReason, String) -> Unit
-) {
-    var reason by rememberSaveable { mutableStateOf<ReportReason?>(null) }
-    var details by rememberSaveable { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Outlined.Flag, null, tint = MaterialTheme.colorScheme.error) },
-        title = { Text(if (message != null) stringResource(R.string.chat_report_message) else stringResource(R.string.chat_report_user, otherName)) },
-        text = {
-            Column {
-                if (message != null) {
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
-                    ) {
-                        Text(
-                            stringResource(R.string.chat_quoted_message, message.preview),
-                            maxLines = 3,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(8.dp)
-                        )
-                    }
-                }
-                Text(stringResource(R.string.chat_report_question), style = MaterialTheme.typography.titleSmall)
-                ReportReason.entries.forEach { option ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .selectable(selected = reason == option, onClick = { reason = option })
-                            .padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(selected = reason == option, onClick = { reason = option })
-                        Text(stringResource(option.labelRes), style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                OutlinedTextField(
-                    value = details,
-                    onValueChange = { if (it.length <= 500) details = it },
-                    label = { Text(stringResource(R.string.chat_report_details)) },
-                    maxLines = 4,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                )
-                Text(
-                    stringResource(R.string.chat_report_anonymous, otherName),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = reason != null, onClick = { reason?.let { onSend(it, details) } }) {
-                FitText(stringResource(R.string.chat_report_send), color = if (reason != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { FitText(stringResource(R.string.action_cancel)) } }
-    )
-}
-
 @Composable
 private fun RecordingBar(elapsed: () -> Long, onCancel: () -> Unit, onSend: () -> Unit) {
     var ms by remember { mutableLongStateOf(0L) }
@@ -385,7 +345,9 @@ private fun MessageItem(
     myUid: String,
     onLongPress: () -> Unit,
     onReactionTap: (String) -> Unit,
-    onOpenImage: (String) -> Unit
+    onOpenImage: (String) -> Unit,
+    onOpenRecipe: () -> Unit,
+    onSaveRecipe: (() -> Unit)? = null
 ) {
     val shape = if (mine) RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp) else RoundedCornerShape(18.dp, 18.dp, 18.dp, 4.dp)
     val bubbleColor = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
@@ -393,7 +355,13 @@ private fun MessageItem(
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
         val clickable = Modifier.combinedClickable(
-            onClick = { if (message.type == MessageType.IMAGE) onOpenImage(message.mediaId) },
+            onClick = {
+                when (message.type) {
+                    MessageType.IMAGE -> onOpenImage(message.mediaId)
+                    MessageType.RECIPE -> if (message.recipe != null) onOpenRecipe()
+                    else -> Unit
+                }
+            },
             onLongClick = onLongPress
         )
         when (message.type) {
@@ -417,6 +385,8 @@ private fun MessageItem(
                             modifier = Modifier.size(width = 220.dp, height = 180.dp).clip(RoundedCornerShape(14.dp))
                         )
                         MessageType.AUDIO -> AudioPlayer(message.mediaId, message.durationMs)
+                        MessageType.RECIPE -> message.recipe?.let { RecipeMessageCard(it, onSave = onSaveRecipe) }
+                            ?: Text(message.preview, style = MaterialTheme.typography.bodyLarge)
                         else -> Text(message.text, style = MaterialTheme.typography.bodyLarge)
                     }
                     Text(
@@ -439,7 +409,7 @@ private fun MessageItem(
                         Text(
                             if (count > 1) "$emoji $count" else emoji,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                            fontSize = 13.sp
+                            style = MaterialTheme.typography.labelMedium
                         )
                     }
                 }
@@ -454,7 +424,7 @@ fun ImageViewer(mediaId: String, onSave: () -> Unit, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(color = MaterialTheme.colorScheme.scrim, modifier = Modifier.fillMaxSize()) {
             Box {
-                RemoteImage(mediaId, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                RemoteImage(mediaId, Modifier.fillMaxSize(), backdrop = false)
                 Row(Modifier.align(Alignment.TopEnd).padding(16.dp)) {
                     FilledIconButton(onClick = onSave) { Icon(Icons.Outlined.Download, stringResource(R.string.chat_save_to_gallery)) }
                     Spacer(Modifier.width(8.dp))

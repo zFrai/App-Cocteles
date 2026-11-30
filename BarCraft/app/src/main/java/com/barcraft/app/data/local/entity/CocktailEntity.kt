@@ -2,9 +2,10 @@ package com.barcraft.app.data.local.entity
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "cocktails")
+@Entity(tableName = "cocktails", indices = [Index("ownerId")])
 data class CocktailEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
@@ -22,5 +23,10 @@ data class CocktailEntity(
     val ratingCount: Int = 0,
     val createdAt: Long = System.currentTimeMillis(),
     /** "private", "followers" o "public" (ver RecipeVisibility). Añadida en la versión 2 de la base de datos. */
-    @ColumnInfo(defaultValue = "private") val visibility: String = "private"
+    @ColumnInfo(defaultValue = "private") val visibility: String = "private",
+    /**
+     * Dueño de la receta: uid de Firebase, o "" para el modo invitado / sin Firebase.
+     * Cada persona solo ve las suyas. Añadida en la versión 3 de la base de datos.
+     */
+    @ColumnInfo(defaultValue = "") val ownerId: String = ""
 )

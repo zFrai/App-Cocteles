@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.LocalBar
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PersonOff
 import androidx.compose.material.icons.outlined.Shield
@@ -37,7 +38,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -59,13 +60,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.barcraft.app.model.BarmanRequest
+import com.barcraft.app.model.BarmanRequestRules
 import com.barcraft.app.model.Post
 import com.barcraft.app.model.Report
 import com.barcraft.app.model.ReportStatus
+import com.barcraft.app.model.ReportTarget
 import com.barcraft.app.model.Role
 import com.barcraft.app.model.UserProfile
 import com.barcraft.app.ui.components.EmptyState
 import com.barcraft.app.ui.components.LoadingBox
+import com.barcraft.app.ui.components.RemoteImage
 import com.barcraft.app.ui.components.RoleBadge
 import com.barcraft.app.ui.components.UserAvatar
 import com.barcraft.app.ui.navigation.LocalAppSession
@@ -73,10 +78,16 @@ import com.barcraft.app.utils.DateUtils
 import com.barcraft.app.utils.appViewModel
 
 @Composable
-fun AdminScreen(onOpenPost: (String) -> Unit, onBack: () -> Unit) {
+fun AdminScreen(
+    onOpenPost: (String) -> Unit,
+    onBack: () -> Unit,
+    onOpenUser: (String) -> Unit = {},
+    onOpenRecipe: (authorId: String, recipeId: String) -> Unit = { _, _ -> }
+) {
     val me = LocalAppSession.current.profile ?: return
-    val vm = appViewModel { AdminViewModel(it.userRepository, it.socialRepository, it.reportRepository, me.uid) }
+    val vm = appViewModel { AdminViewModel(it.userRepository, it.socialRepository, it.reportRepository, it.barmanRequestRepository, me.uid) }
     val openReports by vm.openReports.collectAsStateWithLifecycle()
+    val barmanRequests by vm.pendingBarmanRequests.collectAsStateWithLifecycle()
     val users by vm.allUsers.collectAsStateWithLifecycle()
     val posts by vm.posts.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -84,6 +95,7 @@ fun AdminScreen(onOpenPost: (String) -> Unit, onBack: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var postToDelete by remember { mutableStateOf<Post?>(null) }
     var reportToBan by remember { mutableStateOf<Report?>(null) }
+    var requestToReject by remember { mutableStateOf<BarmanRequest?>(null) }
 
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
 
@@ -119,7 +131,7 @@ fun AdminScreen(onOpenPost: (String) -> Unit, onBack: () -> Unit) {
                 StatTile(stringResource(R.string.admin_stat_admins), list.count { it.isAdmin }, Modifier.weight(1f))
                 StatTile(stringResource(R.string.admin_stat_banned), list.count { it.banned }, Modifier.weight(1f))
             }
-            PrimaryTabRow(selectedTabIndex = tab) {
+            PrimaryScrollableTabRow(selectedTabIndex = tab, edgePadding = 8.dp) {
                 Tab(selected = tab == 0, onClick = { tab = 0 }, text = { FitText(stringResource(R.string.admin_tab_users)) })
                 Tab(selected = tab == 1, onClick = { tab = 1 }, text = { FitText(stringResource(R.string.admin_tab_posts)) })
                 val pending = openReports?.size ?: 0
@@ -132,8 +144,37 @@ fun AdminScreen(onOpenPost: (String) -> Unit, onBack: () -> Unit) {
                         )
                     }
                 )
+                val requestCount = barmanRequests?.size ?: 0
+                Tab(
+                    selected = tab == 3, onClick = { tab = 3 },
+                    text = {
+                        FitText(
+                            if (requestCount > 0) stringResource(R.string.admin_tab_barman_requests_count, requestCount)
+                            else stringResource(R.string.admin_tab_barman_requests),
+                            color = if (requestCount > 0) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Unspecified
+                        )
+                    }
+                )
             }
-            if (tab == 2) {
+            if (tab == 3) {
+                val pending = barmanRequests
+                when {
+                    pending == null -> LoadingBox()
+                    pending.isEmpty() -> EmptyState(
+                        Icons.Outlined.LocalBar, stringResource(R.string.admin_no_barman_requests_title),
+                        stringResource(R.string.admin_no_barman_requests_message)
+                    )
+                    else -> LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+                        items(pending, key = { it.uid }) { request ->
+                            BarmanRequestRow(
+                                request = request,
+                                onAccept = { vm.acceptBarman(request) },
+                                onReject = { requestToReject = request }
+                            )
+                        }
+                    }
+                }
+            } else if (tab == 2) {
                 val pending = openReports
                 when {
                     pending == null -> LoadingBox()
@@ -148,7 +189,15 @@ fun AdminScreen(onOpenPost: (String) -> Unit, onBack: () -> Unit) {
                                 reportedIsBanned = list.firstOrNull { it.uid == report.reportedId }?.banned == true,
                                 onResolve = { vm.closeReport(report, ReportStatus.RESOLVED) },
                                 onDismiss = { vm.closeReport(report, ReportStatus.DISMISSED) },
-                                onBan = { reportToBan = report }
+                                onBan = { reportToBan = report },
+                                onOpenTarget = when (report.target) {
+                                    ReportTarget.USER -> ({ onOpenUser(report.reportedId) })
+                                    ReportTarget.POST -> ({ onOpenPost(report.targetId) })
+                                    ReportTarget.COMMENT -> ({ onOpenPost(report.postId) })
+                                    ReportTarget.RECIPE -> ({ onOpenRecipe(report.reportedId, report.targetId) })
+                                    // Los mensajes están en un chat privado: se ve la copia guardada.
+                                    ReportTarget.MESSAGE -> null
+                                }
                             )
                         }
                     }
@@ -218,6 +267,31 @@ fun AdminScreen(onOpenPost: (String) -> Unit, onBack: () -> Unit) {
         )
     }
 
+    requestToReject?.let { r ->
+        var reason by rememberSaveable(r.uid) { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { requestToReject = null },
+            title = { Text(stringResource(R.string.admin_barman_reject_title, r.name)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.admin_barman_reject_message))
+                    OutlinedTextField(
+                        value = reason,
+                        onValueChange = { reason = it.take(BarmanRequestRules.MAX_REASON) },
+                        label = { Text(stringResource(R.string.admin_barman_reject_reason)) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { vm.rejectBarman(r, reason); requestToReject = null }) {
+                    FitText(stringResource(R.string.admin_barman_reject), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { requestToReject = null }) { FitText(stringResource(R.string.action_cancel)) } }
+        )
+    }
+
     postToDelete?.let { p ->
         AlertDialog(
             onDismissRequest = { postToDelete = null },
@@ -239,7 +313,8 @@ private fun ReportRow(
     reportedIsBanned: Boolean,
     onResolve: () -> Unit,
     onDismiss: () -> Unit,
-    onBan: () -> Unit
+    onBan: () -> Unit,
+    onOpenTarget: (() -> Unit)? = null
 ) {
     Surface(
         shape = MaterialTheme.shapes.medium,
@@ -253,7 +328,7 @@ private fun ReportRow(
                 Column(Modifier.weight(1f)) {
                     Text(report.reportedName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        stringResource(report.reason.labelRes),
+                        stringResource(report.target.labelRes) + " · " + stringResource(report.reason.labelRes),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.error
                     )
@@ -284,6 +359,9 @@ private fun ReportRow(
                 modifier = Modifier.padding(top = 6.dp)
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                if (onOpenTarget != null) TextButton(onClick = onOpenTarget, modifier = Modifier.weight(1f, fill = false)) {
+                    FitText(stringResource(R.string.admin_view))
+                }
                 // weight(fill = false): cada botón ocupa lo que necesita y solo encoge si no caben.
                 TextButton(onClick = onDismiss, modifier = Modifier.weight(1f, fill = false)) { FitText(stringResource(R.string.admin_dismiss)) }
                 TextButton(onClick = onResolve, modifier = Modifier.weight(1f, fill = false)) { FitText(stringResource(R.string.admin_resolve)) }
@@ -293,6 +371,53 @@ private fun ReportRow(
             }
         }
     }
+}
+
+@Composable
+private fun BarmanRequestRow(request: BarmanRequest, onAccept: () -> Unit, onReject: () -> Unit) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                UserAvatar(request.name, size = 36.dp, uid = request.uid)
+                Spacer(Modifier.width(10.dp))
+                Text(request.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(DateUtils.relative(request.createdAt), style = MaterialTheme.typography.labelSmall)
+            }
+            RequestField(
+                stringResource(R.string.admin_barman_local),
+                if (request.noLocal) stringResource(R.string.admin_barman_no_local) else request.localLabel
+            )
+            RequestField(stringResource(R.string.admin_barman_contact), request.contact)
+            if (request.title.isNotBlank()) RequestField(stringResource(R.string.admin_barman_title), request.title)
+            if (request.links.isNotBlank()) RequestField(stringResource(R.string.admin_barman_links), request.links)
+            if (request.titlePhotoId.isNotBlank()) {
+                RemoteImage(
+                    request.titlePhotoId,
+                    modifier = Modifier.fillMaxWidth().height(200.dp).padding(top = 4.dp)
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onReject, modifier = Modifier.weight(1f, fill = false)) {
+                    FitText(stringResource(R.string.admin_barman_reject), color = MaterialTheme.colorScheme.error)
+                }
+                TextButton(onClick = onAccept, modifier = Modifier.weight(1f, fill = false)) {
+                    FitText(stringResource(R.string.admin_barman_accept))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RequestField(label: String, value: String) {
+    Text(
+        "$label: $value",
+        style = MaterialTheme.typography.bodyMedium
+    )
 }
 
 @Composable

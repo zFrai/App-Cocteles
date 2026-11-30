@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.barcraft.app.AppContainer
 import com.barcraft.app.R
 import com.barcraft.app.data.local.BiometricCredentialStore
-import com.barcraft.app.model.Role
 import com.barcraft.app.repository.AuthException
 import com.barcraft.app.utils.Txt
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,7 +19,17 @@ data class AuthUiState(
     val error: String? = null,
     val info: String? = null,
     /** Cuenta guardada en este móvil para entrar con huella (null si no hay). */
-    val fingerprintEmail: String? = null
+    val fingerprintEmail: String? = null,
+    /** Diálogo "He olvidado mi contraseña". */
+    val reset: PasswordResetState = PasswordResetState()
+)
+
+/** Estado del diálogo para recuperar la contraseña. */
+data class PasswordResetState(
+    val sending: Boolean = false,
+    val error: String? = null,
+    /** El enlace se ha pedido: se muestra siempre el mismo aviso, tenga cuenta o no. */
+    val sent: Boolean = false
 )
 
 class AuthViewModel(private val container: AppContainer) : ViewModel() {
@@ -56,12 +65,12 @@ class AuthViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    fun register(name: String, email: String, password: String, confirm: String, role: Role) {
+    fun register(name: String, email: String, password: String, confirm: String) {
         if (name.trim().length < 2) return fail(Txt.get(R.string.auth_error_short_name))
         if (!emailRegex.matches(email.trim())) return fail(Txt.get(R.string.auth_error_invalid_email))
         if (password.length < 6) return fail(Txt.get(R.string.auth_error_short_password))
         if (password != confirm) return fail(Txt.get(R.string.auth_error_password_mismatch))
-        run { container.authRepository.register(name, email, password, role) }
+        run { container.authRepository.register(name, email, password) }
     }
 
     // ---------- Google ----------
@@ -69,9 +78,9 @@ class AuthViewModel(private val container: AppContainer) : ViewModel() {
     /** Se está abriendo el selector de cuentas de Google. */
     fun onGoogleStarted() = _state.update { it.copy(loading = true, error = null, info = null) }
 
-    fun onGoogleResult(result: GoogleTokenResult, role: Role) {
+    fun onGoogleResult(result: GoogleTokenResult) {
         when (result) {
-            is GoogleTokenResult.Success -> run { container.authRepository.signInWithGoogle(result.idToken, role) }
+            is GoogleTokenResult.Success -> run { container.authRepository.signInWithGoogle(result.idToken) }
             is GoogleTokenResult.Error -> fail(result.message)
             GoogleTokenResult.Cancelled -> _state.update { it.copy(loading = false) }
         }
@@ -129,20 +138,32 @@ class AuthViewModel(private val container: AppContainer) : ViewModel() {
 
     // ---------- Contraseña olvidada ----------
 
+    /**
+     * Pide a Firebase el correo para elegir otra contraseña. Al entrar después con la nueva,
+     * el acceso con huella guardado deja de valer: [loginWithFingerprint] lo borra y lo avisa.
+     */
     fun resetPassword(email: String) {
-        if (!emailRegex.matches(email.trim())) return fail(Txt.get(R.string.auth_error_email_for_reset))
+        if (_state.value.reset.sending) return
+        if (!emailRegex.matches(email.trim())) {
+            _state.update { it.copy(reset = PasswordResetState(error = Txt.get(R.string.auth_error_invalid_email))) }
+            return
+        }
         viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = null, info = null) }
+            _state.update { it.copy(reset = PasswordResetState(sending = true)) }
             val result = container.authRepository.sendPasswordReset(email)
             _state.update {
                 it.copy(
-                    loading = false,
-                    info = if (result.isSuccess) Txt.get(R.string.auth_reset_email_sent) else null,
-                    error = result.exceptionOrNull()?.message
+                    reset = PasswordResetState(
+                        sent = result.isSuccess,
+                        error = result.exceptionOrNull()?.message
+                    )
                 )
             }
         }
     }
+
+    /** Se cierra el diálogo de recuperar la contraseña. */
+    fun clearPasswordReset() = _state.update { it.copy(reset = PasswordResetState()) }
 
     fun clearMessages() = _state.update { it.copy(error = null, info = null) }
 

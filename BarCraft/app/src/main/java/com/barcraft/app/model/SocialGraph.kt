@@ -45,8 +45,9 @@ data class PrivateSettings(
 )
 
 /**
- * Qué avisos quiere recibir cada uno. Se guardan ya en `users/{uid}/private/settings`; los avisos
- * push reales necesitan Cloud Functions (plan Blaze de Firebase) y llegarán más adelante.
+ * Qué avisos quiere recibir cada uno. Se guardan en `users/{uid}/private/settings` y los usa
+ * NotificationWatcher (#115), que avisa mientras la app está viva. Los avisos con la app cerrada
+ * necesitarían Cloud Functions (plan Blaze de Firebase).
  */
 data class NotificationPrefs(
     val comments: Boolean = true,

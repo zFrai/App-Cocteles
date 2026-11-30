@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
@@ -45,9 +46,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -70,7 +68,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.barcraft.app.model.Role
 import com.barcraft.app.model.UserProfile
 import com.barcraft.app.ui.lock.findFragmentActivity
 import com.barcraft.app.ui.lock.showCryptoBiometricPrompt
@@ -89,9 +86,9 @@ fun AuthFlow(onContinueAsGuest: () -> Unit) {
     val fingerprintAvailable = remember { context.strongBiometricAvailable() }
 
     // Google: selector de cuentas del sistema -> token -> Firebase.
-    val onGoogle: (Role) -> Unit = { role ->
+    val onGoogle: () -> Unit = {
         vm.onGoogleStarted()
-        scope.launch { vm.onGoogleResult(requestGoogleIdToken(context), role) }
+        scope.launch { vm.onGoogleResult(requestGoogleIdToken(context)) }
     }
 
     // Email + contraseña; si se marca "huella", primero se confirma la huella para cifrar el acceso.
@@ -166,8 +163,10 @@ fun AuthFlow(onContinueAsGuest: () -> Unit) {
                                 onLogin = onLogin,
                                 onFingerprintLogin = onFingerprintLogin,
                                 onForgetFingerprint = vm::forgetFingerprint,
-                                onGoogle = { onGoogle(Role.CLIENTE) },
-                                onForgot = vm::resetPassword,
+                                onGoogle = onGoogle,
+                                resetState = state.reset,
+                                onSendReset = vm::resetPassword,
+                                onResetDismiss = vm::clearPasswordReset,
                                 onGoRegister = { vm.clearMessages(); registering = true }
                             )
                         }
@@ -216,12 +215,24 @@ private fun LoginForm(
     onFingerprintLogin: () -> Unit,
     onForgetFingerprint: () -> Unit,
     onGoogle: () -> Unit,
-    onForgot: (String) -> Unit,
+    resetState: PasswordResetState,
+    onSendReset: (String) -> Unit,
+    onResetDismiss: () -> Unit,
     onGoRegister: () -> Unit
 ) {
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var rememberFingerprint by rememberSaveable { mutableStateOf(false) }
+    var showReset by rememberSaveable { mutableStateOf(false) }
+
+    if (showReset) {
+        ForgotPasswordDialog(
+            initialEmail = email,
+            state = resetState,
+            onSend = onSendReset,
+            onDismiss = { showReset = false; onResetDismiss() }
+        )
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.auth_login_title), style = MaterialTheme.typography.headlineSmall)
@@ -248,7 +259,7 @@ private fun LoginForm(
         PasswordField(password, { password = it }, stringResource(R.string.auth_password), ImeAction.Done) {
             onLogin(email, password, rememberFingerprint)
         }
-        TextButton(onClick = { onForgot(email) }, modifier = Modifier.align(Alignment.End)) {
+        TextButton(onClick = { onResetDismiss(); showReset = true }, modifier = Modifier.align(Alignment.End)) {
             FitText(stringResource(R.string.auth_forgot_password))
         }
         if (fingerprintAvailable) {
@@ -271,6 +282,72 @@ private fun LoginForm(
             }
         }
     }
+}
+
+/**
+ * "He olvidado mi contraseña": pide el email (ya relleno si se escribió) y Firebase envía el enlace.
+ * Siempre muestra el mismo aviso, para no revelar qué emails tienen cuenta.
+ */
+@Composable
+private fun ForgotPasswordDialog(
+    initialEmail: String,
+    state: PasswordResetState,
+    onSend: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var email by rememberSaveable { mutableStateOf(initialEmail.trim()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Outlined.Lock, null) },
+        title = { Text(stringResource(R.string.auth_reset_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (state.sent) {
+                    Text(stringResource(R.string.auth_reset_email_sent), style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        stringResource(R.string.auth_reset_fingerprint_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Text(stringResource(R.string.auth_reset_message), style = MaterialTheme.typography.bodyMedium)
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = { email = it },
+                        label = { Text(stringResource(R.string.auth_email)) },
+                        leadingIcon = { Icon(Icons.Outlined.Email, null) },
+                        singleLine = true,
+                        enabled = !state.sending,
+                        isError = state.error != null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Send),
+                        keyboardActions = KeyboardActions(onSend = { onSend(email) }),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    state.error?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(
+                        stringResource(R.string.auth_reset_google_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            if (state.sent) {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.auth_reset_done)) }
+            } else {
+                TextButton(onClick = { onSend(email) }, enabled = !state.sending) {
+                    if (state.sending) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    else Text(stringResource(R.string.auth_reset_send))
+                }
+            }
+        },
+        dismissButton = {
+            if (!state.sent) TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        }
+    )
 }
 
 @Composable
@@ -300,31 +377,20 @@ private fun GoogleButton(loading: Boolean, onClick: () -> Unit) {
 @Composable
 private fun RegisterForm(
     loading: Boolean,
-    onRegister: (String, String, String, String, Role) -> Unit,
-    onGoogle: (Role) -> Unit,
+    onRegister: (String, String, String, String) -> Unit,
+    onGoogle: () -> Unit,
     onGoLogin: () -> Unit
 ) {
     var name by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var confirm by rememberSaveable { mutableStateOf("") }
-    var role by rememberSaveable { mutableStateOf(Role.BARMAN) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.auth_register_title), style = MaterialTheme.typography.headlineSmall)
-        Text(stringResource(R.string.auth_register_role_question), style = MaterialTheme.typography.labelLarge)
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            Role.selfAssignable.forEachIndexed { i, r ->
-                SegmentedButton(
-                    selected = role == r,
-                    onClick = { role = r },
-                    shape = SegmentedButtonDefaults.itemShape(i, Role.selfAssignable.size),
-                    label = { FitText(stringResource(r.labelRes)) }
-                )
-            }
-        }
+        // Toda cuenta nueva es de Comensal; para ser Barman se pide desde Perfil (#125).
         Text(
-            stringResource(R.string.auth_register_role_hint, stringResource(role.descriptionRes)),
+            stringResource(R.string.auth_register_role_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -332,12 +398,12 @@ private fun RegisterForm(
         AuthField(email, { email = it }, stringResource(R.string.auth_email), Icons.Outlined.Email, KeyboardType.Email)
         PasswordField(password, { password = it }, stringResource(R.string.auth_password_min), ImeAction.Next)
         PasswordField(confirm, { confirm = it }, stringResource(R.string.auth_password_repeat), ImeAction.Done) {
-            onRegister(name, email, password, confirm, role)
+            onRegister(name, email, password, confirm)
         }
-        PrimaryAction(stringResource(R.string.auth_register_button), loading) { onRegister(name, email, password, confirm, role) }
+        PrimaryAction(stringResource(R.string.auth_register_button), loading) { onRegister(name, email, password, confirm) }
         OrDivider()
-        // Con Google no hace falta nombre ni contraseña: se usan los de la cuenta de Google y el rol elegido arriba.
-        GoogleButton(loading) { onGoogle(role) }
+        // Con Google no hace falta nombre ni contraseña: se usan los de la cuenta de Google.
+        GoogleButton(loading, onGoogle)
         TextButton(onClick = onGoLogin, modifier = Modifier.fillMaxWidth()) {
             FitText(stringResource(R.string.auth_go_to_login))
         }

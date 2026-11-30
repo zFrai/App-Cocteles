@@ -56,6 +56,8 @@
     <string name="theme_fresa_desc">Granadina, versión clara</string>
     <string name="theme_medianoche">Medianoche</string>
     <string name="theme_medianoche_desc">Violeta y azul nocturno</string>
+    <string name="theme_noche">Noche</string>
+    <string name="theme_noche_desc">Neón sobre negro, para salir de copas</string>
     <string name="theme_lavanda">Lavanda</string>
     <string name="theme_lavanda_desc">Medianoche, versión clara</string>
     <string name="theme_negroni">Negroni</string>
@@ -74,6 +76,16 @@
     <string name="message_preview_audio">🎤 Nota de voz</string>
     <string name="message_preview_gif">GIF</string>
     <string name="message_preview_sticker">Sticker</string>
+    <string name="message_preview_recipe">🍸 Receta: %1$s</string>
+    <string name="recipe_send_by_chat">Enviar por chat</string>
+    <string name="recipe_send_title">Enviar «%1$s»</string>
+    <string name="recipe_send_no_chats">Aún no tienes conversaciones. Busca a alguien y escríbele para poder enviarle recetas.</string>
+    <string name="recipe_send_nothing">Vuelve a la receta y pulsa otra vez "Enviar por chat".</string>
+    <string name="recipe_message_by">Receta de %1$s</string>
+    <string name="recipe_message_open">Ver receta</string>
+    <string name="recipe_message_deleted">Este mensaje se ha borrado.</string>
+    <string name="recipe_message_save">Guardar</string>
+    <string name="msg_recipe_already_saved">Ya la guardaste en tus recetas</string>
     <!-- Fechas relativas -->
     <string name="time_now">ahora</string>
     <plurals name="time_minutes_ago">
@@ -115,8 +127,7 @@
     <string name="auth_fingerprint_login_title">Iniciar sesión en BarCraft</string>
     <!-- Registro -->
     <string name="auth_register_title">Crear cuenta</string>
-    <string name="auth_register_role_question">¿Cómo vas a usar BarCraft?</string>
-    <string name="auth_register_role_hint">%1$s. El rol de Admin solo lo puede dar otro Admin.</string>
+    <string name="auth_register_role_hint">Tu cuenta empezará como Comensal. Si eres barman, pídelo después desde Perfil: lo revisa una persona.</string>
     <string name="auth_display_name">Nombre visible</string>
     <string name="auth_password_min">Contraseña (mín. 6)</string>
     <string name="auth_password_repeat">Repite la contraseña</string>
@@ -133,8 +144,15 @@
     <string name="auth_error_short_name">El nombre debe tener al menos 2 letras.</string>
     <string name="auth_error_short_password">La contraseña debe tener al menos 6 caracteres.</string>
     <string name="auth_error_password_mismatch">Las contraseñas no coinciden.</string>
-    <string name="auth_error_email_for_reset">Escribe tu email arriba para recuperar la contraseña.</string>
-    <string name="auth_reset_email_sent">Te hemos enviado un email para restablecer la contraseña.</string>
+    <!-- Recuperar la contraseña -->
+    <string name="auth_reset_title">Recuperar la contraseña</string>
+    <string name="auth_reset_message">Escribe el email de tu cuenta y te enviaremos un enlace para elegir una contraseña nueva.</string>
+    <string name="auth_reset_google_note">Si entras con Google, tu contraseña es la de tu cuenta de Google y se cambia en Google, no aquí.</string>
+    <string name="auth_reset_send">Enviar enlace</string>
+    <string name="auth_reset_done">Entendido</string>
+    <string name="auth_reset_email_sent">Si el email tiene cuenta, te hemos enviado un enlace. Revisa también la carpeta de spam.</string>
+    <string name="auth_reset_fingerprint_note">Si tenías activada la entrada con huella, tendrás que volver a activarla con la contraseña nueva.</string>
+    <string name="auth_error_too_many_requests">Demasiados intentos. Espera unos minutos y vuelve a probar.</string>
     <!-- Errores de huella -->
     <string name="auth_error_fingerprint_unsupported">Este móvil no permite guardar el acceso con huella. Entra con tu contraseña.</string>
     <string name="auth_error_fingerprint_changed">Las huellas del móvil han cambiado. Entra con tu contraseña y vuelve a activar la huella.</string>
@@ -187,6 +205,7 @@
     <string name="biometric_error_retry">No se pudo usar la huella. Inténtalo de nuevo.</string>
     <!-- Botones genéricos -->
     <string name="action_cancel">Cancelar</string>
+    <string name="action_undo">Deshacer</string>
 
     <!-- ===== Navegación y componentes compartidos ===== -->
     <!-- Pestañas de la barra inferior -->
@@ -245,10 +264,10 @@
     <string name="recipes_no_results_message">Prueba con otra búsqueda o quita los filtros.</string>
     <string name="recipes_delete_title">¿Eliminar %1$s?</string>
     <string name="recipes_delete_message">Se borrarán también sus ingredientes, pasos y valoraciones.</string>
+    <string name="recipes_deleted">%1$s eliminado</string>
     <!-- Tarjeta de cóctel -->
     <string name="cocktail_tag_smoke">Humo</string>
     <string name="cocktail_tag_garnish">Garnish</string>
-    <string name="cocktail_rating_summary">%1$.1f (%2$d)</string>
     <string name="cocktail_time_and_ingredients">" %1$d min · %2$d ingr."</string>
     <string name="cocktail_favorite">Favorito</string>
     <string name="action_collapse">Contraer</string>
@@ -266,10 +285,17 @@
     <!-- ===== Recetas: editor ===== -->
     <string name="editor_title_edit">Editar cóctel</string>
     <string name="editor_title_new">Nuevo cóctel</string>
+    <string name="editor_discard_title">¿Descartar cambios?</string>
+    <string name="editor_discard_message">Los cambios que no has guardado se perderán.</string>
+    <string name="editor_discard_confirm">Descartar</string>
+    <string name="editor_discard_keep_editing">Seguir editando</string>
     <string name="action_save">Guardar</string>
     <string name="editor_choose_photo">Elegir foto</string>
     <string name="editor_change_photo">Cambiar foto</string>
     <string name="editor_image_url">…o pega la URL de una imagen</string>
+    <string name="editor_image_url_not_found">En esa dirección no hay ninguna imagen.</string>
+    <string name="editor_image_url_invalid">Pega una dirección que empiece por https://</string>
+    <string name="share_target_label">Nuevo cóctel con esta imagen</string>
     <string name="editor_section_basic">Datos básicos</string>
     <string name="editor_name">Nombre *</string>
     <string name="editor_description">Descripción</string>
@@ -315,7 +341,7 @@
     <string name="detail_no_ingredients">Sin ingredientes registrados.</string>
     <string name="detail_garnish">Garnish</string>
     <string name="detail_no_steps">Aún no hay pasos. Pulsa editar para añadir el procedimiento.</string>
-    <string name="detail_no_ratings">Aún sin valoraciones. ¡Sé el primero!</string>
+    <string name="detail_no_ratings">Aún nadie ha valorado esta receta en Comunidad.</string>
     <string name="detail_delete_title">¿Eliminar este cóctel?</string>
     <string name="detail_delete_message">Esta acción no se puede deshacer.</string>
     <string name="detail_delete_rating_title">¿Borrar valoración?</string>
@@ -336,7 +362,6 @@
     <string name="detail_delete_rating">Borrar valoración</string>
     <!-- Diálogo de valoración -->
     <string name="rating_add_title">Añadir valoración</string>
-    <string name="rating_voter_name">Nombre del votante</string>
     <string name="rating_stars_of">%1$d de %2$d estrellas</string>
     <string name="rating_comment">Comentario (opcional)</string>
 
@@ -468,7 +493,6 @@
     <string name="chat_quoted_message">“%1$s”</string>
     <string name="chat_report_question">¿Qué ocurre?</string>
     <string name="chat_report_details">Detalles (opcional)</string>
-    <string name="chat_report_anonymous">%1$s no sabrá quién le ha denunciado. Si además no quieres hablar con esta persona, bloquéala desde Chats.</string>
     <string name="chat_report_send">Enviar denuncia</string>
     <string name="chat_recording">"Grabando  %1$s"</string>
     <string name="chat_send_voice">Enviar nota de voz</string>
@@ -480,6 +504,9 @@
     <string name="giphy_search_stickers">Buscar stickers</string>
     <string name="giphy_powered_by">Powered by GIPHY</string>
     <string name="giphy_error">No se pudo conectar con GIPHY</string>
+    <string name="giphy_error_missing_key">Falta la clave de GIPHY en esta versión de la app.</string>
+    <string name="giphy_error_invalid_key">GIPHY no acepta la clave de la app. Hay que revisarla en developers.giphy.com.</string>
+    <string name="giphy_error_rate_limit">Se ha llegado al límite de búsquedas de GIPHY. Prueba dentro de un rato.</string>
     <!-- Fila de persona -->
     <string name="person_private_account">Cuenta privada</string>
     <string name="person_wants_to_follow">Quiere seguirte</string>
@@ -499,6 +526,11 @@
     <string name="person_remove_follower">Quitar de mis seguidores</string>
     <string name="person_reject_request">Rechazar solicitud</string>
     <string name="person_block">Bloquear</string>
+    <string name="user_profile_title">Perfil</string>
+    <string name="user_profile_unavailable_title">Perfil no disponible</string>
+    <string name="user_profile_unavailable_message">Esta cuenta no existe o la tienes bloqueada.</string>
+    <string name="user_profile_private">Cuenta privada. Síguela para ver su descripción, sus redes y dónde trabaja.</string>
+    <string name="user_profile_empty">Aún no ha escrito nada en su perfil.</string>
     <!-- Buscar personas -->
     <string name="people_title">Buscar personas</string>
     <string name="people_scan_qr">Escanear QR</string>
@@ -547,6 +579,11 @@
     <string name="profile_photo_title">Foto de perfil</string>
     <string name="profile_photo_change">Cambiar foto de perfil</string>
     <string name="profile_photo_remove">Quitar foto</string>
+    <!-- Recortar la foto de perfil -->
+    <string name="avatar_crop_title">Ajusta tu foto</string>
+    <string name="avatar_crop_hint">Mueve la foto con el dedo y haz zoom con dos dedos. Lo que queda dentro del círculo es lo que se verá en tu perfil.</string>
+    <string name="avatar_crop_use">Usar foto</string>
+    <string name="avatar_crop_failed">No se pudo abrir la foto. Prueba con otra.</string>
     <string name="avatar_photo_of">Foto de %1$s</string>
     <string name="profile_where_to_find_me">Dónde encontrarme</string>
     <string name="profile_guest_mode">Modo sin cuenta: solo recetas en este móvil.</string>
@@ -570,7 +607,7 @@
     <string name="profile_notify_comments">Avisos de comentarios</string>
     <string name="profile_notify_messages">Avisos de mensajes</string>
     <string name="profile_notify_followers">Avisos de nuevos seguidores</string>
-    <string name="profile_notify_note">Los avisos se guardan ya; las notificaciones en el móvil llegarán en una próxima versión.</string>
+    <string name="profile_notify_note">Los avisos llegan mientras BarCraft está abierta o en segundo plano. Si Android la cierra del todo, no llegan hasta que vuelvas a abrirla.</string>
     <string name="profile_admin_panel">Panel de Admin</string>
     <string name="profile_admin_panel_desc">Usuarios, denuncias y moderación</string>
     <string name="profile_section_security">Seguridad y almacenamiento</string>
@@ -681,4 +718,140 @@
     <string name="msg_admin_report_failed">No se pudo actualizar la denuncia</string>
     <string name="msg_admin_report_dismissed">Denuncia descartada</string>
     <string name="msg_admin_report_resolved">Denuncia revisada</string>
+    <!-- Errores de carga de Firestore (LoadProblemBanner) -->
+    <string name="load_problem_index_title">Falta un índice en Firestore</string>
+    <string name="load_problem_index_message">Firestore necesita un índice para esta lista. Pulsa Crear índice (o créalo en Firestore Database &gt; Índices), espera a que ponga Habilitado y vuelve a abrir la app.</string>
+    <string name="load_problem_create_index">Crear índice</string>
+    <string name="load_problem_rules_title">Firestore no deja leer esto</string>
+    <string name="load_problem_rules_message">Las reglas publicadas no coinciden con la app. Copia firestore.rules del proyecto, pégalo en Firestore Database &gt; Reglas y pulsa Publicar.</string>
+    <string name="load_problem_other_title">No se ha podido cargar</string>
+    <string name="load_problem_other_message">Revisa la conexión y vuelve a abrir esta pestaña. En Logcat (filtro BarCraft) está el error completo.</string>
+
+    <!-- Valoraciones de Comunidad (#120) -->
+    <string name="detail_ratings_need_account">Las valoraciones llegan desde Comunidad. Inicia sesión y comparte la receta para recibirlas.</string>
+    <string name="detail_ratings_share_first">Comparte la receta como Seguidores o Pública para que la valoren. Solo tú verás quién la valoró y qué comentó.</string>
+    <string name="detail_ratings_only_you">Solo tú ves estas valoraciones. Los demás solo ven la media.</string>
+    <string name="rating_yours">Tu valoración</string>
+    <string name="rating_private_note">Solo %1$s verá tu valoración y tu comentario. Los demás ven la media.</string>
+    <string name="rating_sign_in">Inicia sesión para valorar esta receta.</string>
+    <string name="rating_none_yet">Aún sin valoraciones.</string>
+    <string name="rating_once_note">Solo puedes valorar una vez y no se puede editar.</string>
+    <string name="msg_rating_sent">Valoración enviada</string>
+    <string name="msg_rating_already">Ya habías valorado esta receta</string>
+    <string name="msg_rating_failed">No se pudo enviar la valoración</string>
+    <string name="msg_rating_delete_failed">No se pudo borrar la valoración</string>
+
+    <!-- Notificaciones (#115) -->
+    <string name="notif_channel_messages">Mensajes</string>
+    <string name="notif_channel_followers">Seguidores</string>
+    <string name="notif_channel_posts">Comentarios en tus publicaciones</string>
+    <string name="notif_new_message">Mensaje nuevo</string>
+    <string name="notif_follow_request_title">Solicitud de seguimiento</string>
+    <string name="notif_follow_request">%1$s quiere seguirte</string>
+    <string name="notif_new_follower_title">Nuevo seguidor</string>
+    <string name="notif_new_follower">%1$s ha empezado a seguirte</string>
+    <plurals name="notif_new_comments_title">
+        <item quantity="one">%1$d comentario nuevo en tu publicación</item>
+        <item quantity="other">%1$d comentarios nuevos en tu publicación</item>
+    </plurals>
+    <string name="profile_notify_blocked">Notificaciones desactivadas en el móvil</string>
+    <string name="profile_notify_blocked_hint">Toca para activarlas en los ajustes de Android.</string>
+
+    <!-- Solicitud para ser Barman (#125) -->
+    <string name="barman_request_intro">¿Eres barman? Pide el rol de Barman para crear recetas y publicar en Comunidad. Lo revisa una persona.</string>
+    <string name="barman_request_button">Soy barman</string>
+    <string name="barman_request_form_title">Solicitud de barman</string>
+    <string name="barman_request_no_local">No trabajo en un local</string>
+    <string name="barman_request_local">Local donde trabajas *</string>
+    <string name="barman_request_local_address">Dirección o ciudad del local</string>
+    <string name="barman_request_contact">Contacto *</string>
+    <string name="barman_request_contact_hint">Teléfono, email o red social donde podamos confirmarlo</string>
+    <string name="barman_request_title_optional">Título o curso (opcional)</string>
+    <string name="barman_request_title_required">Título o curso *</string>
+    <string name="barman_request_title_photo">Foto del título *</string>
+    <string name="barman_request_add_photo">Añadir foto del título</string>
+    <string name="barman_request_change_photo">Cambiar foto</string>
+    <string name="barman_request_photo_private">Solo la ve el equipo de BarCraft y se borra al revisar la solicitud.</string>
+    <string name="barman_request_links">Redes sociales (opcional)</string>
+    <string name="barman_request_notice_human">La solicitud la revisa una persona, no se valida al instante. Puede tardar algunos días.</string>
+    <string name="barman_request_notice_wait">Si se rechaza, no podrás volver a pedirlo hasta pasados 6 meses. Revisa bien los datos antes de enviarla.</string>
+    <string name="barman_request_notices_read">He leído los avisos</string>
+    <string name="barman_request_missing">Falta: %1$s</string>
+    <string name="barman_request_missing_local">el local</string>
+    <string name="barman_request_missing_contact">el contacto</string>
+    <string name="barman_request_missing_title">el título</string>
+    <string name="barman_request_missing_photo">la foto del título</string>
+    <string name="barman_request_send">Enviar</string>
+    <string name="barman_request_sent">Solicitud enviada</string>
+    <string name="barman_request_failed">No se pudo enviar la solicitud</string>
+    <string name="barman_request_pending">Solicitud enviada el %1$s. La revisa una persona y puede tardar algunos días.</string>
+    <string name="barman_request_rejected">Tu solicitud de barman se ha rechazado.</string>
+    <string name="barman_request_reason">Motivo: %1$s</string>
+    <string name="barman_request_retry_from">Podrás volver a pedirlo a partir del %1$s.</string>
+    <string name="barman_request_accepted">Solicitud aceptada: ya eres Barman.</string>
+    <string name="barman_request_copy_local">Añadir el local a Dónde encontrarme</string>
+    <string name="admin_tab_barman_requests">Solicitudes</string>
+    <string name="admin_tab_barman_requests_count">Solicitudes (%1$d)</string>
+    <string name="admin_no_barman_requests_title">Sin solicitudes</string>
+    <string name="admin_no_barman_requests_message">Aquí aparecen las solicitudes para ser Barman.</string>
+    <string name="admin_barman_local">Local</string>
+    <string name="admin_barman_no_local">No trabaja en un local</string>
+    <string name="admin_barman_contact">Contacto</string>
+    <string name="admin_barman_title">Título</string>
+    <string name="admin_barman_links">Redes</string>
+    <string name="admin_barman_accept">Aceptar</string>
+    <string name="admin_barman_reject">Rechazar</string>
+    <string name="admin_barman_reject_title">¿Rechazar a %1$s?</string>
+    <string name="admin_barman_reject_message">Podrá volver a pedirlo pasados 6 meses. Verá el motivo en su Perfil.</string>
+    <string name="admin_barman_reject_reason">Motivo (opcional)</string>
+    <string name="msg_admin_barman_accepted">%1$s ya es Barman</string>
+    <string name="msg_admin_barman_rejected">Solicitud de %1$s rechazada</string>
+
+    <!-- Vista Cliente y Vista Barman (#123) -->
+    <string name="tab_favorites">Favoritos</string>
+    <string name="feature_favorites">Favoritos</string>
+    <string name="favorites_title">Favoritos</string>
+    <string name="favorites_subtitle">Los cócteles que has guardado</string>
+    <string name="favorites_empty_title">Aún no tienes favoritos</string>
+    <string name="favorites_empty_message">Guarda cócteles desde Comunidad o desde un chat con el botón de Favoritos.</string>
+    <string name="favorite_add">Añadir a Favoritos</string>
+    <string name="favorite_remove">Quitar de Favoritos</string>
+    <string name="msg_favorite_added">Añadido a Favoritos</string>
+    <string name="msg_favorite_removed">Quitado de Favoritos</string>
+    <string name="login_prompt_title">Inicia sesión para %1$s</string>
+    <string name="login_prompt_message">Sin cuenta puedes mirar todo lo público, pero para interactuar necesitas iniciar sesión.</string>
+    <string name="login_action_favorites">guardar en Favoritos</string>
+    <string name="login_action_like">dar me gusta</string>
+    <string name="login_action_chat">chatear</string>
+    <string name="login_action_save">guardar publicaciones</string>
+    <string name="login_to_comment">Inicia sesión para comentar</string>
+    <string name="profile_client_view">Vista Cliente</string>
+    <string name="profile_client_view_on">Ves la app como un cliente: Comunidad y Favoritos, sin Recetas.</string>
+    <string name="profile_client_view_off">Actívala para ver la app como un cliente. Tus recetas no se tocan.</string>
+
+    <!-- Denunciar cualquier contenido (#116) -->
+    <string name="report_action">Denunciar</string>
+    <string name="report_target_user">Perfil</string>
+    <string name="report_target_message">Mensaje de chat</string>
+    <string name="report_target_post">Publicación</string>
+    <string name="report_target_comment">Comentario</string>
+    <string name="report_target_recipe">Receta</string>
+    <string name="report_title_user">Denunciar a %1$s</string>
+    <string name="report_title_post">Denunciar publicación</string>
+    <string name="report_title_comment">Denunciar comentario</string>
+    <string name="report_title_recipe">Denunciar receta</string>
+    <string name="report_anonymous">%1$s no sabrá quién le ha denunciado. Lo revisa el equipo de BarCraft.</string>
+    <string name="login_action_report">denunciar</string>
+
+    <!-- Importar recetas (#75) -->
+    <string name="profile_import">Importar recetas (JSON)</string>
+    <string name="profile_import_desc">Carga una copia hecha con Exportar. Las que ya tienes no se duplican.</string>
+    <string name="msg_import_done">%1$d recetas importadas</string>
+    <string name="msg_import_done_skipped">%1$d recetas importadas (%2$d ya estaban)</string>
+    <string name="msg_import_nothing_new">No hay recetas nuevas: las %1$d ya estaban</string>
+    <string name="msg_import_invalid">El archivo no es una copia de recetas válida. No se ha cambiado nada.</string>
+
+    <!-- Tablet (#67) -->
+    <string name="recipes_pick_title">Elige una receta</string>
+    <string name="recipes_pick_message">Toca un cóctel de la lista para ver aquí su receta.</string>
 </resources>

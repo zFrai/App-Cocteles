@@ -4,17 +4,23 @@ import android.content.Context
 import com.barcraft.app.data.local.AppDatabase
 import com.barcraft.app.data.local.BiometricCredentialStore
 import com.barcraft.app.data.local.LockStore
+import com.barcraft.app.data.local.SavedChatRecipes
 import com.barcraft.app.data.local.SettingsStore
 import com.barcraft.app.data.remote.FirebaseProvider
+import com.barcraft.app.notifications.NotificationWatcher
+import com.barcraft.app.notifications.Notifier
 import com.barcraft.app.repository.AuthRepository
 import com.barcraft.app.repository.AvatarCache
+import com.barcraft.app.repository.BarmanRequestRepository
 import com.barcraft.app.repository.ChatRepository
 import com.barcraft.app.repository.CocktailRepository
+import com.barcraft.app.repository.FavoritesRepository
 import com.barcraft.app.repository.FriendsRepository
 import com.barcraft.app.repository.GiphyRepository
 import com.barcraft.app.repository.MediaRepository
 import com.barcraft.app.repository.ReportRepository
 import com.barcraft.app.repository.RecipeShareRepository
+import com.barcraft.app.repository.RecipeRatingRepository
 import com.barcraft.app.repository.SocialRepository
 import com.barcraft.app.repository.UserRepository
 import com.barcraft.app.utils.AppLockController
@@ -22,6 +28,9 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.firestore.PersistentCacheSettings
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * Contenedor de dependencias (inyección manual, sin librerías extra).
@@ -34,11 +43,23 @@ class AppContainer(context: Context) {
     val firebaseEnabled: Boolean = FirebaseProvider.isConfigured(appContext)
 
     val settings = SettingsStore(appContext)
+    val savedChatRecipes = SavedChatRecipes(appContext)
     val lockStore = LockStore(appContext)
     val biometricLogin = BiometricCredentialStore(appContext)
     val appLock = AppLockController()
 
-    val cocktailRepository = CocktailRepository(AppDatabase.get(appContext))
+    /**
+     * Las recetas son de quien tiene la sesión abierta: la cuenta de Firebase, o el invitado ("").
+     * Sin nadie dentro (pantalla de inicio de sesión) no se ve ninguna.
+     */
+    val cocktailRepository by lazy {
+        val owner: Flow<String?> =
+            if (!firebaseEnabled) flowOf("")
+            else combine(authRepository.observeUid(), settings.guestMode) { uid, guest ->
+                uid ?: if (guest) "" else null
+            }
+        CocktailRepository(AppDatabase.get(appContext), owner, accountsEnabled = firebaseEnabled)
+    }
     val giphyRepository = GiphyRepository(BuildConfig.GIPHY_API_KEY)
 
     private val firestore by lazy {
@@ -55,8 +76,15 @@ class AppContainer(context: Context) {
     val chatRepository by lazy { ChatRepository(firestore) }
     val socialRepository by lazy { SocialRepository(firestore) }
     val recipeShareRepository by lazy { RecipeShareRepository(firestore) }
+    val recipeRatingRepository by lazy { RecipeRatingRepository(firestore) }
     val friendsRepository by lazy { FriendsRepository(firestore) }
+    val favoritesRepository by lazy { FavoritesRepository(firestore) }
     val mediaRepository by lazy { MediaRepository(firestore, appContext) }
     val reportRepository by lazy { ReportRepository(firestore) }
+    val barmanRequestRepository by lazy { BarmanRequestRepository(firestore, mediaRepository) }
     val avatarCache by lazy { AvatarCache(userRepository) }
+
+    /** Notificaciones locales (#115). */
+    val notifier by lazy { Notifier(appContext) }
+    val notificationWatcher by lazy { NotificationWatcher(this) }
 }

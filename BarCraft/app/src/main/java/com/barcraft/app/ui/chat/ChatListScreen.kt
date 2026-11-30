@@ -40,6 +40,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import com.barcraft.app.notifications.AskNotificationPermissionOnce
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -54,17 +55,24 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barcraft.app.ui.components.AccountRequiredState
 import com.barcraft.app.ui.components.EmptyState
 import com.barcraft.app.ui.components.LoadingBox
+import com.barcraft.app.ui.components.LoadProblemBanner
 import com.barcraft.app.ui.components.UserAvatar
 import com.barcraft.app.ui.navigation.LocalAppSession
 import com.barcraft.app.utils.DateUtils
 import com.barcraft.app.utils.appViewModel
 
 @Composable
-fun ChatListScreen(onLogin: () -> Unit, onOpenRoom: (String) -> Unit, onFindPeople: () -> Unit) {
+fun ChatListScreen(
+    onLogin: () -> Unit,
+    onOpenRoom: (String) -> Unit,
+    onFindPeople: () -> Unit,
+    onOpenProfile: ((String) -> Unit)? = null
+) {
     val session = LocalAppSession.current
     val me = session.profile
     val snackbar = remember { SnackbarHostState() }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    if (me != null) AskNotificationPermissionOnce()
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -85,6 +93,7 @@ fun ChatListScreen(onLogin: () -> Unit, onOpenRoom: (String) -> Unit, onFindPeop
         val vm = appViewModel(key = "people_${me.uid}") { PeopleViewModel(it, me) }
         val people by vm.state.collectAsStateWithLifecycle()
         val rooms by vm.rooms.collectAsStateWithLifecycle()
+        val problem by vm.problem.collectAsStateWithLifecycle()
         LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
 
         Column(Modifier.fillMaxSize().padding(padding)) {
@@ -100,7 +109,9 @@ fun ChatListScreen(onLogin: () -> Unit, onOpenRoom: (String) -> Unit, onFindPeop
                 Tab(selected = tab == 4, onClick = { tab = 4 }, text = { FitText(stringResource(R.string.chats_tab_blocked)) })
             }
 
-            if (!people.loaded) { LoadingBox(); return@Column }
+            problem?.let { LoadProblemBanner(it) }
+            // La pestaña Chats no espera a la lista de personas: las conversaciones salen en cuanto llegan.
+            if (tab != 0 && !people.loaded) { LoadingBox(); return@Column }
 
             when (tab) {
                 0 -> {
@@ -161,23 +172,23 @@ fun ChatListScreen(onLogin: () -> Unit, onOpenRoom: (String) -> Unit, onFindPeop
                     Icons.Outlined.Group, stringResource(R.string.chats_no_followers_title),
                     stringResource(R.string.chats_no_followers_message)
                 ) else LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
-                    items(people.followers, key = { it.profile.uid }) { PersonRow(it, vm, onOpenRoom) }
+                    items(people.followers, key = { it.profile.uid }) { PersonRow(it, vm, onOpenRoom, onOpenProfile = onOpenProfile) }
                 }
                 2 -> if (people.following.isEmpty()) EmptyState(
                     Icons.Outlined.Group, stringResource(R.string.chats_no_following_title),
                     stringResource(R.string.chats_no_following_message),
                     actionLabel = stringResource(R.string.chats_find_people), onAction = onFindPeople
                 ) else LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
-                    items(people.following, key = { it.profile.uid }) { PersonRow(it, vm, onOpenRoom) }
+                    items(people.following, key = { it.profile.uid }) { PersonRow(it, vm, onOpenRoom, onOpenProfile = onOpenProfile) }
                 }
                 3 -> if (people.incoming.isEmpty() && people.outgoing.isEmpty()) EmptyState(
                     Icons.Outlined.PersonAdd, stringResource(R.string.chats_no_requests_title),
                     stringResource(R.string.chats_no_requests_message)
                 ) else LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
                     if (people.incoming.isNotEmpty()) item { SubHeader(stringResource(R.string.chats_requests_received)) }
-                    items(people.incoming, key = { "in_" + it.profile.uid }) { PersonRow(it, vm, onOpenRoom) }
+                    items(people.incoming, key = { "in_" + it.profile.uid }) { PersonRow(it, vm, onOpenRoom, onOpenProfile = onOpenProfile) }
                     if (people.outgoing.isNotEmpty()) item { SubHeader(stringResource(R.string.chats_requests_sent)) }
-                    items(people.outgoing, key = { "out_" + it.profile.uid }) { PersonRow(it, vm, onOpenRoom) }
+                    items(people.outgoing, key = { "out_" + it.profile.uid }) { PersonRow(it, vm, onOpenRoom, onOpenProfile = onOpenProfile) }
                 }
                 else -> if (people.blocked.isEmpty()) EmptyState(
                     Icons.Outlined.Block, stringResource(R.string.chats_no_blocked_title), stringResource(R.string.chats_no_blocked_message)

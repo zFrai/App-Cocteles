@@ -35,10 +35,20 @@ object Collections {
     const val FOLLOWS = "follows"
     /** Recetas compartidas: `users/{uid}/recipes/{idLocal}` (consulta de grupo para las públicas). */
     const val RECIPES = "recipes"
+    /**
+     * Valoraciones de Comunidad (#120): `users/{autor}/recipeRatings/{idReceta}` guarda la media
+     * (suma y número) y `.../votes/{uid}` cada valoración, que solo ven el autor y quien la escribió.
+     */
+    const val RECIPE_RATINGS = "recipeRatings"
+    const val VOTES = "votes"
     /** Publicaciones guardadas: `users/{uid}/saved/{postId}` (privado). */
     const val SAVED = "saved"
+    /** Favoritos de la Vista Cliente (#123): `users/{uid}/favorites/{autor_receta}`. */
+    const val FAVORITES = "favorites"
     const val MEDIA = "media"
     const val REPORTS = "reports"
+    /** Solicitudes para ser Barman (#125): `barmanRequests/{uid}`, solo las ven su dueño y los Admins. */
+    const val BARMAN_REQUESTS = "barmanRequests"
     const val PRIVATE = "private"
     const val SETTINGS_DOC = "settings"
 }
