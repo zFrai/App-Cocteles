@@ -185,6 +185,37 @@ class CocktailRepository(
         }
     }
 
+    /** Resultado de importar: recetas nuevas y las que ya estaban (no se duplican). */
+    data class ImportResult(val imported: Int, val skipped: Int)
+
+    /**
+     * Importa una copia hecha con [exportJson] (#75). Las que ya existen (mismo nombre e ingredientes)
+     * se saltan. Si el archivo no es válido no se guarda nada ([InvalidRecipeFileException]).
+     */
+    suspend fun importJson(text: String): ImportResult {
+        val recipes = RecipeJson.parse(text) // falla antes de tocar nada
+        val me = currentOwner()
+        return db.withTransaction {
+            val known = dao.observeAll(me).first()
+                .map { c -> RecipeJson.key(c.cocktail.name, c.ingredients.map { it.name }) }
+                .toMutableSet()
+            var imported = 0
+            var skipped = 0
+            recipes.forEach { r ->
+                if (!known.add(r.key)) { skipped++; return@forEach }
+                val id = saveFor(me, r.draft.copy(id = 0))
+                if (r.ratings.isNotEmpty()) {
+                    dao.insertRatings(r.ratings.map {
+                        RatingEntity(cocktailId = id, voterName = it.voterName, stars = it.stars, comment = it.comment)
+                    })
+                    dao.refreshRatingStats(id)
+                }
+                imported++
+            }
+            ImportResult(imported, skipped)
+        }
+    }
+
     /** Copia de seguridad en JSON de las recetas de la cuenta actual. */
     suspend fun exportJson(): String {
         val array = JSONArray()
