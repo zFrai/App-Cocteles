@@ -847,4 +847,8 @@
     <string name="msg_import_done_skipped">%1$d recetas importadas (%2$d ya estaban)</string>
     <string name="msg_import_nothing_new">No hay recetas nuevas: las %1$d ya estaban</string>
     <string name="msg_import_invalid">El archivo no es una copia de recetas válida. No se ha cambiado nada.</string>
+
+    <!-- Tablet (#67) -->
+    <string name="recipes_pick_title">Elige una receta</string>
+    <string name="recipes_pick_message">Toca un cóctel de la lista para ver aquí su receta.</string>
 </resources>
