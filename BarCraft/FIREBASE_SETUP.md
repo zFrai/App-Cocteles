@@ -128,8 +128,9 @@ Si el buscador falla, el mensaje dice el motivo: falta la clave, GIPHY no acepta
 límite de búsquedas o sin conexión.
 
 ## Notas
-- `google-services.json` está en `.gitignore`: no se sube a GitHub. Cada persona que compile
-  el proyecto necesita el suyo (o el mismo, compartido por privado).
+- `google-services.json` del proyecto de BarCraft está en el repositorio (`app/google-services.json`).
+  Su clave de API está restringida a `com.barcraft.app` firmada con las claves registradas. Si usas
+  tu propio proyecto de Firebase, sustitúyelo por el tuyo.
 - No se usa Firebase Storage (desde 2024 exige plan de pago). Las fotos y notas de voz del chat
   y la comunidad se guardan en Firestore (colección `media`, hasta ~900 KB cada una: las fotos se
   comprimen y los audios duran como mucho 3 minutos). Se descargan al móvil la primera vez que
