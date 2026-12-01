@@ -5,6 +5,8 @@ package com.barcraft.app.ui.social
 import androidx.compose.ui.res.stringResource
 import com.barcraft.app.R
 import com.barcraft.app.ui.components.FitText
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -50,6 +52,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barcraft.app.model.Comment
+import com.barcraft.app.ui.motion.FloatingBubbles
+import com.barcraft.app.ui.motion.QuickReactions
+import com.barcraft.app.ui.motion.isQuickReaction
+import com.barcraft.app.ui.motion.rememberFloatingBubblesState
 import com.barcraft.app.model.ReportSubject
 import com.barcraft.app.model.ReportTarget
 import com.barcraft.app.ui.components.LoadingBox
@@ -72,12 +78,28 @@ fun PostDetailScreen(postId: String, onBack: () -> Unit, onLogin: () -> Unit = {
     val snackbar = remember { SnackbarHostState() }
     val report = rememberContentReport(snackbar, onLogin)
     var text by rememberSaveable { mutableStateOf("") }
+    val bubbles = rememberFloatingBubblesState()
 
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
     // Mientras se ve la publicación no se avisa de sus comentarios (#115).
     DisposableEffect(postId) {
         NotificationRoute.openPostId = postId
         onDispose { if (NotificationRoute.openPostId == postId) NotificationRoute.openPostId = null }
+    }
+
+    // Comentarios de otros que llegan mientras miras la publicación: suben flotando, como en un directo.
+    // Solo los posteriores a abrir la pantalla (los antiguos ya están en la lista).
+    val openedAt = remember { System.currentTimeMillis() - 2_000 }
+    val floated = remember { mutableSetOf<String>() }
+    LaunchedEffect(comments) {
+        incomingComments(comments, me?.uid, openedAt, floated)
+            .forEach { bubbles.launch(it.text, mine = false, emoji = it.text.isQuickReaction()) }
+    }
+
+    fun send(message: String) {
+        val author = me ?: return
+        vm.comment(author, message)
+        bubbles.launch(message, mine = true, emoji = message.isQuickReaction())
     }
 
     Scaffold(
@@ -95,7 +117,17 @@ fun PostDetailScreen(postId: String, onBack: () -> Unit, onLogin: () -> Unit = {
                     FitText(stringResource(R.string.login_to_comment))
                 }
             } else Surface(tonalElevation = 3.dp, modifier = Modifier.imePadding()) {
-                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+              Column {
+                // Reacciones rápidas: se publican como comentario y salen flotando.
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    QuickReactions.forEach { emoji ->
+                        TextButton(onClick = { send(emoji) }) { Text(emoji, style = MaterialTheme.typography.titleLarge) }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = text, onValueChange = { text = it },
                         placeholder = { Text(stringResource(R.string.post_comment_hint)) },
@@ -105,16 +137,18 @@ fun PostDetailScreen(postId: String, onBack: () -> Unit, onLogin: () -> Unit = {
                     )
                     Spacer(Modifier.width(8.dp))
                     FilledIconButton(
-                        onClick = { vm.comment(me, text); text = "" },
+                        onClick = { send(text); text = "" },
                         enabled = text.isNotBlank()
                     ) { Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.action_send)) }
                 }
+              }
             }
         }
     ) { padding ->
         val p = post
         if (p == null) { LoadingBox(Modifier.padding(padding)); return@Scaffold }
-        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp)) {
+        Box(Modifier.fillMaxSize().padding(padding)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
             item {
               Column {
                 PostCard(
@@ -141,23 +175,35 @@ fun PostDetailScreen(postId: String, onBack: () -> Unit, onLogin: () -> Unit = {
                 )
             }
             items(comments, key = { it.id }) { c ->
-                CommentRow(
-                    comment = c,
-                    canDelete = (me != null && c.authorId == me.uid) || session.isAdmin,
-                    onDelete = { vm.deleteComment(c) },
-                    onReport = if (c.authorId != me?.uid) ({
-                        report(
-                            ReportSubject(
-                                ReportTarget.COMMENT, c.id, c.authorId, c.authorName,
-                                postId = postId, preview = c.text
+                // animateItem: los comentarios nuevos entran deslizándose y los borrados se desvanecen.
+                Box(Modifier.animateItem()) {
+                    CommentRow(
+                        comment = c,
+                        canDelete = (me != null && c.authorId == me.uid) || session.isAdmin,
+                        onDelete = { vm.deleteComment(c) },
+                        onReport = if (c.authorId != me?.uid) ({
+                            report(
+                                ReportSubject(
+                                    ReportTarget.COMMENT, c.id, c.authorId, c.authorName,
+                                    postId = postId, preview = c.text
+                                )
                             )
-                        )
-                    }) else null
-                )
+                        }) else null
+                    )
+                }
             }
+        }
+        FloatingBubbles(bubbles, Modifier.fillMaxSize())
         }
     }
 }
+
+/**
+ * Comentarios que deben subir flotando: los de otras personas escritos después de abrir la
+ * publicación y que aún no han flotado. Marca en [floated] los que devuelve, para no repetirlos.
+ */
+internal fun incomingComments(comments: List<Comment>, myUid: String?, openedAt: Long, floated: MutableSet<String>): List<Comment> =
+    comments.filter { it.authorId != myUid && it.createdAt > openedAt && floated.add(it.id) }
 
 @Composable
 private fun CommentRow(comment: Comment, canDelete: Boolean, onDelete: () -> Unit, onReport: (() -> Unit)? = null) {
