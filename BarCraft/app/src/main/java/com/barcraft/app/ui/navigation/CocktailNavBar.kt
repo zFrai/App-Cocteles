@@ -29,6 +29,15 @@ import androidx.compose.ui.unit.sp
 import com.barcraft.app.ui.components.FitText
 import com.barcraft.app.ui.effects.neonBorder
 import com.barcraft.app.ui.theme.LocalSurfaceAlpha
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.Stroke
+import kotlinx.coroutines.launch
+import com.barcraft.app.ui.theme.LocalDynamicEffects
 
 /** Alto de la barra de botones (sin contar la barra de navegación del sistema). */
 val CocktailNavBarHeight = 76.dp
@@ -80,6 +89,11 @@ private fun CocktailTab(label: String, tab: TopDestination, selected: Boolean, d
         label = "tabContent"
     )
     val scale by animateFloatAsState(if (selected) 1.08f else 1f, label = "tabScale")
+    val effects = LocalDynamicEffects.current
+    // Onda: al volver a pulsar el botón en el que ya estás, salen dos aros de luz desde su círculo.
+    val wave = remember { Animatable(1f) }
+    val scope = rememberCoroutineScope()
+    val waveColor = scheme.primary
     Box(
         Modifier
             .size(diameter.dp)
@@ -87,10 +101,33 @@ private fun CocktailTab(label: String, tab: TopDestination, selected: Boolean, d
                 scaleX = scale
                 scaleY = scale
             }
-            .neonBorder(scheme.primary, CircleShape, width = 1.dp, glow = 5.dp, intensity = { if (selected) 1f else 0f })
+            .drawBehind {
+                val p = wave.value
+                if (p < 1f) {
+                    val base = size.minDimension / 2f
+                    val spread = 22.dp.toPx()
+                    // Segundo aro un poco por detrás del primero.
+                    for (q in listOf(p, (p - 0.25f) / 0.75f)) {
+                        if (q <= 0f || q >= 1f) continue
+                        drawCircle(
+                            color = waveColor,
+                            radius = base + spread * q,
+                            alpha = 0.85f * (1f - q),
+                            style = Stroke(width = (1.dp + 3.dp * (1f - q)).toPx())
+                        )
+                    }
+                }
+            }
+            .neonBorder(scheme.primary, CircleShape, width = 1.dp, glow = 5.dp, intensity = { if (selected && effects) 1f else 0f })
             .clip(CircleShape)
             .background(background)
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick),
+            .selectable(selected = selected, role = Role.Tab, onClick = {
+                if (selected && effects) scope.launch {
+                    wave.snapTo(0f)
+                    wave.animateTo(1f, tween(durationMillis = 700, easing = FastOutSlowInEasing))
+                }
+                onClick()
+            }),
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {

@@ -23,6 +23,7 @@ import androidx.compose.ui.text.TextStyle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.random.Random
+import com.barcraft.app.ui.theme.LocalDynamicEffects
 
 /**
  * Nombre que "destella" al entrar en un perfil: el neón se enciende con un par de parpadeos,
@@ -36,6 +37,11 @@ fun NeonFlashText(
     style: TextStyle,
     modifier: Modifier = Modifier
 ) {
+    // Sin animaciones (Barman/Admin sin "Perfil dinámico"): el nombre tal cual.
+    if (!LocalDynamicEffects.current) {
+        Text(text, style = style, modifier = modifier)
+        return
+    }
     val glow = remember(text) { Animatable(0f) }
     val sweep = remember(text) { Animatable(-0.4f) }
     LaunchedEffect(text) {

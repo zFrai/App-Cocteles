@@ -53,6 +53,10 @@ import com.barcraft.app.ui.theme.AppTheme
 import com.barcraft.app.ui.theme.ThemePair
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import androidx.compose.material.icons.outlined.AutoAwesome
 
 /**
  * Selector de "Tema del perfil" como desplegable de fichas, una por pareja oscuro/claro.
@@ -61,7 +65,11 @@ import kotlin.math.roundToInt
  *
  * Encima de las fichas va el control de solidez: a la izquierda las superficies se vuelven más
  * transparentes y a la derecha más sólidas. [onSolidityChange] recibe `persist = false` mientras
- * se arrastra (se ve el cambio al momento) y `true` al soltar (se guarda).
+ * se arrastra (se ve el cambio al momento) y `true` al soltar (se guarda). Su interruptor lo
+ * tiene todo el mundo: apagado, todo sólido y sin cóctel líquido (para móviles que se calientan).
+ *
+ * [dynamicProfile] es el interruptor "Perfil dinámico" de Barman y Admin en la Vista Barman;
+ * `null` lo oculta (comensales, invitados y Vista Cliente tienen las animaciones siempre).
  */
 @Composable
 fun ThemePicker(
@@ -69,6 +77,10 @@ fun ThemePicker(
     onApply: (AppTheme) -> Unit,
     solidity: Float,
     onSolidityChange: (value: Float, persist: Boolean) -> Unit,
+    solidityEnabled: Boolean,
+    onSolidityEnabledChange: (Boolean) -> Unit,
+    dynamicProfile: Boolean?,
+    onDynamicProfileChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -95,7 +107,8 @@ fun ThemePicker(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp)
                 )
-                SoliditySlider(solidity, onSolidityChange)
+                if (dynamicProfile != null) DynamicProfileSwitch(dynamicProfile, onDynamicProfileChange)
+                SoliditySlider(solidity, onSolidityChange, solidityEnabled, onSolidityEnabledChange)
                 ThemePair.entries.forEach { pair ->
                     ThemePairCard(pair, current) { t -> if (t != current) onApply(t) }
                 }
@@ -197,7 +210,26 @@ private fun ThemePairCard(pair: ThemePair, current: AppTheme, onApply: (AppTheme
 }
 
 @Composable
-private fun SoliditySlider(solidity: Float, onChange: (value: Float, persist: Boolean) -> Unit) {
+private fun DynamicProfileSwitch(enabled: Boolean, onChange: (Boolean) -> Unit) {
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.theme_dynamic_title)) },
+        supportingContent = { Text(stringResource(R.string.theme_dynamic_desc)) },
+        leadingContent = { Icon(Icons.Outlined.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary) },
+        trailingContent = { Switch(checked = enabled, onCheckedChange = null) },
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.medium)
+            .toggleable(enabled, role = Role.Switch, onValueChange = onChange)
+    )
+}
+
+@Composable
+private fun SoliditySlider(
+    solidity: Float,
+    onChange: (value: Float, persist: Boolean) -> Unit,
+    enabled: Boolean,
+    onEnabledChange: (Boolean) -> Unit
+) {
     // Valor local mientras se arrastra, para que el control no dé saltos.
     var value by remember { mutableFloatStateOf(solidity) }
     LaunchedEffect(solidity) { value = solidity }
@@ -212,14 +244,16 @@ private fun SoliditySlider(solidity: Float, onChange: (value: Float, persist: Bo
                 Spacer(Modifier.width(10.dp))
                 Text(stringResource(R.string.theme_solidity_title), style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.weight(1f))
-                Text(
+                if (enabled) Text(
                     "${(value * 100).roundToInt()} %",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Spacer(Modifier.width(8.dp))
+                Switch(checked = enabled, onCheckedChange = onEnabledChange)
             }
             Text(
-                stringResource(R.string.theme_solidity_hint),
+                stringResource(if (enabled) R.string.theme_solidity_hint else R.string.theme_solidity_off_hint),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 2.dp)
@@ -231,6 +265,7 @@ private fun SoliditySlider(solidity: Float, onChange: (value: Float, persist: Bo
                     onChange(it, false)
                 },
                 onValueChangeFinished = { onChange(value, true) },
+                enabled = enabled,
                 modifier = Modifier.fillMaxWidth()
             )
             Row(Modifier.fillMaxWidth()) {

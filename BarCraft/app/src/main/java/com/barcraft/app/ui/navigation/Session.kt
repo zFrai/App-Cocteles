@@ -47,6 +47,13 @@ fun viewFor(role: Role?, clientViewChosen: Boolean, firebaseEnabled: Boolean = t
     else -> AppView.CLIENTE
 }
 
+/**
+ * Animaciones decorativas: siempre en la Vista Cliente (comensales, invitados y Barman/Admin
+ * mirando como cliente); en la Vista Barman solo con "Perfil dinámico" activado.
+ */
+fun dynamicEffectsFor(view: AppView, dynamicProfile: Boolean): Boolean =
+    view == AppView.CLIENTE || dynamicProfile
+
 /** Datos de sesión que cualquier pantalla puede leer. */
 data class AppSession(
     val profile: UserProfile? = null,
@@ -124,6 +131,12 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
 
     /** Barman o Admin viendo la app como Cliente. */
     val clientView: StateFlow<Boolean> = container.settings.clientView
+
+    /** "Perfil dinámico" de Barman y Admin. */
+    val dynamicProfile: StateFlow<Boolean> = container.settings.dynamicProfile
+
+    /** Interruptor de Solidez: apagado quita el cóctel líquido. */
+    val solidityEnabled: StateFlow<Boolean> = container.settings.solidityEnabled
 
 
     /** Sale del modo invitado para ir a la pantalla de inicio de sesión. */

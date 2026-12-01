@@ -105,6 +105,8 @@ import com.barcraft.app.utils.appContainer
 import com.barcraft.app.utils.appViewModel
 import kotlinx.coroutines.delay
 import com.barcraft.app.ui.theme.LocalSurfaceAlpha
+import com.barcraft.app.ui.theme.LocalLiquidEnabled
+import com.barcraft.app.ui.theme.LocalDynamicEffects
 
 /** Conversación en tiempo real: texto, fotos, notas de voz, GIFs, stickers y reacciones. */
 @Composable
@@ -295,7 +297,8 @@ fun ChatScreen(
     ) { padding ->
         val list = messages
         // Fondo: el mismo cóctel de la barra, que se mueve al inclinar o agitar el móvil.
-        LiquidBackground(Modifier.fillMaxSize().padding(padding))
+        // Sin líquido (Solidez apagada o sin animaciones) no se dibuja ni se calcula nada.
+        if (LocalLiquidEnabled.current) LiquidBackground(Modifier.fillMaxSize().padding(padding))
         when {
             list == null -> LoadingBox(Modifier.padding(padding))
             list.isEmpty() -> EmptyState(
@@ -463,7 +466,8 @@ private fun MessageItem(
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
         val neon = userNeon(message.senderName)
         val fresh = remember(message.id) { System.currentTimeMillis() - message.createdAt in 0L..8_000L }
-        val ignition = rememberNeonIgnition(message.id, animate = fresh)
+        val effects = LocalDynamicEffects.current
+        val ignition = rememberNeonIgnition(message.id, animate = fresh && effects)
         val clickable = Modifier.combinedClickable(
             onClick = {
                 when (message.type) {
@@ -483,7 +487,7 @@ private fun MessageItem(
                 shape = shape, color = bubbleColor, contentColor = onBubble,
                 // Borde neón del color de quien lo envía; los mensajes recién llegados se "encienden".
                 modifier = Modifier.widthIn(max = 300.dp)
-                    .neonBorder(neon, shape, intensity = { ignition.value })
+                    .neonBorder(neon, shape, intensity = { if (effects) ignition.value else 0f })
                     .clip(shape).then(clickable)
             ) {
                 Column(Modifier.padding(if (message.type == MessageType.TEXT || message.type == MessageType.AUDIO) 10.dp else 4.dp)) {

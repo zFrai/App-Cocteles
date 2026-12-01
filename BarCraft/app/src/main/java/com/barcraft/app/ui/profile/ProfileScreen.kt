@@ -132,6 +132,8 @@ fun ProfileScreen(
     val vm = appViewModel { ProfileViewModel(it) }
     val theme by vm.theme.collectAsStateWithLifecycle()
     val solidity by vm.solidity.collectAsStateWithLifecycle()
+    val solidityEnabled by vm.solidityEnabled.collectAsStateWithLifecycle()
+    val dynamicProfile by vm.dynamicProfile.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val notifier = appContainer().notifier
     var notificationsAllowed by remember { mutableStateOf(notifier.canNotify()) }
@@ -428,7 +430,12 @@ fun ProfileScreen(
                     current = theme,
                     onApply = vm::setTheme,
                     solidity = solidity,
-                    onSolidityChange = vm::setSolidity
+                    onSolidityChange = vm::setSolidity,
+                    solidityEnabled = solidityEnabled,
+                    onSolidityEnabledChange = vm::setSolidityEnabled,
+                    // Solo en la Vista Barman: en la de Cliente las animaciones van siempre.
+                    dynamicProfile = if (session.view == AppView.BARMAN) dynamicProfile else null,
+                    onDynamicProfileChange = vm::setDynamicProfile
                 )
             }
 

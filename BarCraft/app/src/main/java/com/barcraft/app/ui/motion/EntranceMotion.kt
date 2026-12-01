@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import com.barcraft.app.ui.theme.LocalDynamicEffects
 
 /**
  * Aparición escalonada: el elemento número [index] entra subiendo y encendiéndose un poco
@@ -20,6 +21,7 @@ import kotlinx.coroutines.delay
  */
 @Composable
 fun Modifier.staggeredEnter(index: Int): Modifier {
+    if (!LocalDynamicEffects.current) return this
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         delay((index * Motion.STAGGER).toLong())

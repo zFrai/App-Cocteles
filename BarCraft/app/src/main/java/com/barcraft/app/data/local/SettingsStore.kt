@@ -38,6 +38,27 @@ class SettingsStore(context: Context) {
         if (persist) prefs.edit().putFloat(KEY_SOLIDITY, v).apply()
     }
 
+    /** Interruptor de Solidez: apagado, superficies sólidas y sin cóctel líquido (rendimiento). */
+    private val _solidityEnabled = MutableStateFlow(prefs.getBoolean(KEY_SOLIDITY_ON, true))
+    val solidityEnabled: StateFlow<Boolean> = _solidityEnabled.asStateFlow()
+
+    fun setSolidityEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SOLIDITY_ON, enabled).apply()
+        _solidityEnabled.value = enabled
+    }
+
+    /**
+     * "Perfil dinámico" de Barman y Admin: activa las animaciones decorativas en la Vista Barman.
+     * Apagado por defecto. Comensales e invitados las tienen siempre (no lee este valor).
+     */
+    private val _dynamicProfile = MutableStateFlow(prefs.getBoolean(KEY_DYNAMIC_PROFILE, false))
+    val dynamicProfile: StateFlow<Boolean> = _dynamicProfile.asStateFlow()
+
+    fun setDynamicProfile(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_DYNAMIC_PROFILE, enabled).apply()
+        _dynamicProfile.value = enabled
+    }
+
     fun setTheme(theme: AppTheme) {
         prefs.edit().putString(KEY_THEME, theme.name).apply()
         _theme.value = theme
@@ -71,5 +92,7 @@ class SettingsStore(context: Context) {
         const val KEY_NOTIF_ASKED = "notifications_asked"
         const val KEY_CLIENT_VIEW = "client_view"
         const val KEY_SOLIDITY = "surface_solidity"
+        const val KEY_SOLIDITY_ON = "surface_solidity_on"
+        const val KEY_DYNAMIC_PROFILE = "dynamic_profile"
     }
 }

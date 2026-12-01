@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import com.barcraft.app.ui.theme.LocalDynamicEffects
 
 /**
  * Estilo de movimiento "noche" de BarCraft: tiempos, curvas y efectos de luz que comparten
@@ -74,6 +75,7 @@ fun Modifier.neonGlow(color: Color, radius: Dp = 10.dp, intensity: Float = 1f): 
  */
 @Composable
 fun Modifier.neonRing(colors: List<Color>, width: Dp = 3.dp, glow: Dp = 8.dp): Modifier {
+    if (!LocalDynamicEffects.current) return this
     val transition = rememberInfiniteTransition(label = "neonRing")
     val angle = transition.animateFloat(
         initialValue = 0f,
@@ -114,6 +116,7 @@ fun Modifier.neonRing(colors: List<Color>, width: Dp = 3.dp, glow: Dp = 8.dp): M
  */
 @Composable
 fun Modifier.bokehBackground(colors: List<Color>, count: Int = 7): Modifier {
+    if (!LocalDynamicEffects.current) return this
     val transition = rememberInfiniteTransition(label = "bokeh")
     val t = transition.animateFloat(
         initialValue = 0f,

@@ -36,6 +36,15 @@ class ProfileViewModel(private val container: AppContainer) : ViewModel() {
 
     fun setSolidity(value: Float, persist: Boolean) = container.settings.setSolidity(value, persist)
 
+    val solidityEnabled: StateFlow<Boolean> = container.settings.solidityEnabled
+
+    fun setSolidityEnabled(enabled: Boolean) = container.settings.setSolidityEnabled(enabled)
+
+    /** "Perfil dinámico" (animaciones en la Vista Barman). */
+    val dynamicProfile: StateFlow<Boolean> = container.settings.dynamicProfile
+
+    fun setDynamicProfile(enabled: Boolean) = container.settings.setDynamicProfile(enabled)
+
     /** Publicaciones, seguidores y seguidos del usuario, para los contadores de la cabecera. */
     fun stats(uid: String): Flow<ProfileStats> = combine(
         container.socialRepository.observeByAuthor(uid),
