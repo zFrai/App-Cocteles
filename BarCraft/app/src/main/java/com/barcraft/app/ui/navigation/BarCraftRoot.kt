@@ -1,4 +1,12 @@
+@file:OptIn(ExperimentalSharedTransitionApi::class)
+
 package com.barcraft.app.ui.navigation
+
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import com.barcraft.app.ui.motion.LocalNavAnimatedScope
+import com.barcraft.app.ui.motion.LocalSharedTransitionScope
+import com.barcraft.app.ui.motion.NavMotion
 
 import androidx.compose.ui.res.stringResource
 import com.barcraft.app.R
@@ -18,6 +26,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -169,29 +178,44 @@ private fun AppNavHost(
         PendingRecipeShare.recipe = recipe
         nav.navigate(Routes.SEND_RECIPE)
     }
-    NavHost(navController = nav, startDestination = TopDestination.startFor(session.view).route) {
+    val motion = remember { NavMotion { route -> TopDestination.entries.any { it.route == route } } }
+    // SharedTransitionLayout permite que la foto de un cóctel "vuele" de la lista a su detalle.
+    SharedTransitionLayout(Modifier.fillMaxSize()) {
+    CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+    NavHost(
+        navController = nav,
+        startDestination = TopDestination.startFor(session.view).route,
+        enterTransition = motion.enter,
+        exitTransition = motion.exit,
+        popEnterTransition = motion.popEnter,
+        popExitTransition = motion.popExit
+    ) {
         // ── Recetas (Room, funciona sin conexión) ─────────────────────
         composable(Routes.RECIPES) {
-            // En tablet, lista y detalle lado a lado (#67).
-            RecipesPane(
-                onOpen = { nav.navigate(Routes.cocktail(it)) },
-                onEdit = { nav.navigate(Routes.editor(it)) },
-                onCreate = { nav.navigate(Routes.editor()) },
-                onShare = { nav.navigate(Routes.compose(it)) },
-                onSendByChat = sendByChat
-            )
+            CompositionLocalProvider(LocalNavAnimatedScope provides this) {
+                // En tablet, lista y detalle lado a lado (#67).
+                RecipesPane(
+                    onOpen = { nav.navigate(Routes.cocktail(it)) },
+                    onEdit = { nav.navigate(Routes.editor(it)) },
+                    onCreate = { nav.navigate(Routes.editor()) },
+                    onShare = { nav.navigate(Routes.compose(it)) },
+                    onSendByChat = sendByChat
+                )
+            }
         }
         composable(
             Routes.COCKTAIL,
             arguments = listOf(navArgument("id") { type = NavType.LongType })
         ) { entry ->
-            CocktailDetailScreen(
-                cocktailId = entry.arguments?.getLong("id") ?: 0L,
-                onBack = { nav.popBackStack() },
-                onEdit = { nav.navigate(Routes.editor(it)) },
-                onShare = { nav.navigate(Routes.compose(it)) },
-                onSendByChat = sendByChat
-            )
+            CompositionLocalProvider(LocalNavAnimatedScope provides this) {
+                CocktailDetailScreen(
+                    cocktailId = entry.arguments?.getLong("id") ?: 0L,
+                    onBack = { nav.popBackStack() },
+                    onEdit = { nav.navigate(Routes.editor(it)) },
+                    onShare = { nav.navigate(Routes.compose(it)) },
+                    onSendByChat = sendByChat
+                )
+            }
         }
         composable(
             Routes.EDITOR,
@@ -359,5 +383,7 @@ private fun AppNavHost(
                 onOpenRecipe = { authorId, recipeId -> nav.navigate(Routes.sharedRecipe(authorId, recipeId)) }
             )
         }
+    }
+    }
     }
 }

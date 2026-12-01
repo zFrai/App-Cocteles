@@ -73,6 +73,9 @@ import com.barcraft.app.data.local.entity.CocktailEntity
 import com.barcraft.app.data.local.entity.CocktailWithDetails
 import com.barcraft.app.model.CocktailCatalog
 import com.barcraft.app.ui.components.CocktailImage
+import com.barcraft.app.ui.motion.AnimatedLikeIcon
+import com.barcraft.app.ui.motion.SharedKeys
+import com.barcraft.app.ui.motion.flyingElement
 import com.barcraft.app.ui.components.DifficultyDots
 import com.barcraft.app.ui.components.EmptyState
 import com.barcraft.app.ui.components.LoadingBox
@@ -262,7 +265,10 @@ private fun CocktailCard(
             CocktailImage(
                 model = c.imageUri,
                 contentDescription = c.name,
-                modifier = Modifier.size(84.dp).clip(MaterialTheme.shapes.small)
+                modifier = Modifier
+                    .flyingElement(SharedKeys.cocktailImage(c.id))
+                    .size(84.dp)
+                    .clip(MaterialTheme.shapes.small)
             )
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
@@ -294,10 +300,11 @@ private fun CocktailCard(
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 IconButton(onClick = onFavorite) {
-                    Icon(
-                        if (c.isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                    AnimatedLikeIcon(
+                        liked = c.isFavorite,
                         contentDescription = stringResource(R.string.cocktail_favorite),
-                        tint = if (c.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        activeColor = MaterialTheme.colorScheme.primary,
+                        inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 IconButton(onClick = { expanded = !expanded }) {

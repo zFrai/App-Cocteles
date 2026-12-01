@@ -89,6 +89,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.barcraft.app.notifications.openNotificationSettings
 import com.barcraft.app.utils.appContainer
@@ -97,12 +98,17 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barcraft.app.data.local.LockStore
 import com.barcraft.app.model.NotificationPrefs
+import com.barcraft.app.model.Permissions
 import com.barcraft.app.model.UserProfile
 import com.barcraft.app.ui.components.RoleBadge
 import com.barcraft.app.ui.lock.biometricAvailable
 import com.barcraft.app.ui.components.SectionCard
 import com.barcraft.app.ui.components.SectionTitle
 import com.barcraft.app.ui.components.UserAvatar
+import com.barcraft.app.ui.motion.animatedCount
+import com.barcraft.app.ui.motion.bokehBackground
+import com.barcraft.app.ui.motion.neonRing
+import com.barcraft.app.ui.motion.staggeredEnter
 import com.barcraft.app.ui.navigation.AppView
 import com.barcraft.app.ui.navigation.LocalAppSession
 import com.barcraft.app.ui.qr.MyQrDialog
@@ -171,20 +177,51 @@ fun ProfileScreen(
             // ── Cabecera ──────────────────────────────────────────────
             item {
                 SectionCard {
-                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        if (me != null) {
-                            ProfilePhoto(
-                                me = me,
-                                uploading = uploadingPhoto,
-                                onChange = { photoPicker.choose() },
-                                onRemove = { vm.removePhoto(me) }
-                            )
-                        } else {
-                            UserAvatar(stringResource(R.string.profile_guest), size = 84.dp)
+                    val scheme = MaterialTheme.colorScheme
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            // Luces de bar desenfocadas moviéndose despacio detrás de la cabecera.
+                            .bokehBackground(listOf(scheme.primary, scheme.tertiary, scheme.secondary)),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(Modifier.padding(8.dp).staggeredEnter(0)) {
+                            if (me != null) {
+                                // Aro de neón: sello de las cuentas profesionales (barman y admin).
+                                val ring = if (Permissions.canPublishPosts(me.role)) {
+                                    Modifier.neonRing(listOf(scheme.primary, scheme.tertiary, scheme.secondary))
+                                } else Modifier
+                                Box(ring) {
+                                    ProfilePhoto(
+                                        me = me,
+                                        uploading = uploadingPhoto,
+                                        onChange = { photoPicker.choose() },
+                                        onRemove = { vm.removePhoto(me) }
+                                    )
+                                }
+                            } else {
+                                UserAvatar(stringResource(R.string.profile_guest), size = 84.dp)
+                            }
                         }
-                        Spacer(Modifier.height(12.dp))
-                        Text(me?.name ?: stringResource(R.string.profile_guest), style = MaterialTheme.typography.headlineSmall)
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            me?.name ?: stringResource(R.string.profile_guest),
+                            style = MaterialTheme.typography.headlineSmall,
+                            modifier = Modifier.staggeredEnter(1)
+                        )
                         if (me != null) {
+                            val statsFlow = remember(me.uid) { vm.stats(me.uid) }
+                            val stats by statsFlow.collectAsStateWithLifecycle(ProfileStats())
+                            Spacer(Modifier.height(10.dp))
+                            Row(
+                                Modifier.fillMaxWidth().staggeredEnter(2),
+                                horizontalArrangement = Arrangement.SpaceEvenly
+                            ) {
+                                ProfileStat(stats.posts, stringResource(R.string.profile_stat_posts))
+                                ProfileStat(stats.followers, stringResource(R.string.profile_stat_followers))
+                                ProfileStat(stats.following, stringResource(R.string.profile_stat_following))
+                            }
+                            Spacer(Modifier.height(10.dp))
                             if (me.handle.isNotBlank()) {
                                 // Su identificador único: lo pueden usar otros para encontrarle en la pestaña Buscar.
                                 val clipboard = LocalClipboardManager.current
@@ -210,10 +247,15 @@ fun ProfileScreen(
                             }
                             Text(me.email, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(Modifier.height(8.dp))
-                            RoleBadge(me.role, showUser = true)
+                            Box(Modifier.staggeredEnter(3)) { RoleBadge(me.role, showUser = true) }
                             if (me.bio.isNotBlank()) {
                                 Spacer(Modifier.height(8.dp))
-                                Text(me.bio, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    me.bio,
+                                    textAlign = TextAlign.Center,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.staggeredEnter(4)
+                                )
                             }
                             if (!me.links.isEmpty) {
                                 Spacer(Modifier.height(12.dp))
@@ -546,6 +588,20 @@ private fun formatBytes(bytes: Long): String = when {
     bytes < 1024 -> "$bytes B"
     bytes < 1024 * 1024 -> "%.0f KB".format(bytes / 1024f)
     else -> "%.1f MB".format(bytes / (1024f * 1024f))
+}
+
+/** Contador de la cabecera del perfil: cuenta desde cero al abrir la pantalla. */
+@Composable
+private fun ProfileStat(value: Int, label: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            "${animatedCount(value)}",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 /** Foto de perfil grande de la cabecera: al tocarla se cambia o se quita. */
