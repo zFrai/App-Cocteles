@@ -166,6 +166,12 @@ service cloud.firestore {
                     && !exists(votePath(request.auth.uid))
                     && existsAfter(votePath(request.auth.uid))
                     && a.sum == b.sum + getAfter(votePath(request.auth.uid)).data.stars)
+                   // Cambio mi valoración (#62): mismas valoraciones, la suma cambia en la diferencia.
+                   || (a.count == b.count
+                       && exists(votePath(request.auth.uid))
+                       && existsAfter(votePath(request.auth.uid))
+                       && a.sum == b.sum - get(votePath(request.auth.uid)).data.stars
+                                        + getAfter(votePath(request.auth.uid)).data.stars)
                    // El autor de la receta (o un Admin) borra la valoración de lastRemoved.
                    || ((request.auth.uid == uid || isAdmin())
                        && a.count == b.count - 1
@@ -196,7 +202,7 @@ service cloud.firestore {
 
           allow get: if signedIn() && (request.auth.uid == voterId || request.auth.uid == uid || isAdmin());
           allow list: if signedIn() && (request.auth.uid == uid || isAdmin());
-          // Una sola vez (el id es mi uid y no se puede editar), no en mis recetas y con la media al día.
+          // Una sola vez (el id es mi uid), no en mis recetas y con la media al día.
           allow create: if active() && request.auth.uid == voterId && voterId != uid
                         && request.resource.data.keys().hasOnly(['voterName', 'stars', 'comment', 'createdAt'])
                         && request.resource.data.stars is int
@@ -205,7 +211,19 @@ service cloud.firestore {
                         && request.resource.data.voterName is string && request.resource.data.voterName.size() <= 100
                         && canSeeRecipe()
                         && getAfter(statsPath()).data.count == countBefore() + 1;
-          allow update: if false;
+          // Quien la escribió la puede cambiar (#62): estrellas, comentario y nombre; la fecha original
+          // se conserva, editedAt es la hora del servidor y la media cambia en la misma escritura.
+          allow update: if active() && request.auth.uid == voterId
+                        && request.resource.data.keys().hasOnly(['voterName', 'stars', 'comment', 'createdAt', 'editedAt'])
+                        && request.resource.data.createdAt == resource.data.createdAt
+                        && request.resource.data.editedAt == request.time
+                        && request.resource.data.stars is int
+                        && request.resource.data.stars >= 1 && request.resource.data.stars <= 6
+                        && request.resource.data.comment is string && request.resource.data.comment.size() <= 500
+                        && request.resource.data.voterName is string && request.resource.data.voterName.size() <= 100
+                        && getAfter(statsPath()).data.count == countBefore()
+                        && getAfter(statsPath()).data.sum
+                           == get(statsPath()).data.sum - resource.data.stars + request.resource.data.stars;
           allow delete: if signedIn() && (request.auth.uid == uid || isAdmin())
                         && getAfter(statsPath()).data.get('lastRemoved', '') == voterId;
         }
