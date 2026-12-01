@@ -27,6 +27,8 @@ class BarCraftApplication : Application(), ImageLoaderFactory {
             if (BuildConfig.SERVER_PUSH) container.notifier.createChannels()
             else container.notificationWatcher.start()
             syncPushToken()
+            // Todas las recetas de la cuenta se guardan en la nube y se recuperan en otro móvil.
+            container.recipeCloudSync.start(container.authRepository.observeUid())
         }
     }
 

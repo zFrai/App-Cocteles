@@ -18,7 +18,7 @@
     <string name="role_admin_desc">Administro BarCraft</string>
     <!-- Visibilidad de recetas -->
     <string name="visibility_private">Privada</string>
-    <string name="visibility_private_desc">Solo tú, en este móvil</string>
+    <string name="visibility_private_desc">Solo tú (con copia en tu cuenta)</string>
     <string name="visibility_followers">Seguidores</string>
     <string name="visibility_followers_desc">Tus seguidores la ven en Comunidad</string>
     <string name="visibility_public">Pública</string>

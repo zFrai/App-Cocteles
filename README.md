@@ -381,7 +381,7 @@ Ingredientes, pasos y valoraciones se borran en cascada con su cóctel. La base 
 | Colección | Qué guarda |
 |---|---|
 | `users/{uid}` | Perfil: nombre, rol, @tag, foto, descripción, enlaces, cuenta privada, bloqueo |
-| `users/{uid}/recipes` | Recetas compartidas (Seguidores o Pública) |
+| `users/{uid}/recipes` | Todas las recetas de la cuenta (copia en la nube para recuperarlas en otro móvil). Las privadas solo las lee su dueño; Comunidad ve Seguidores y Pública |
 | `users/{uid}/recipeRatings/{receta}` | Media pública de una receta (`sum`, `count`) |
 | `users/{uid}/recipeRatings/{receta}/votes/{uid}` | Una valoración por persona, solo visible para el autor, quien votó y el Admin |
 | `users/{uid}/favorites` | Favoritos, con una copia de cada receta |
