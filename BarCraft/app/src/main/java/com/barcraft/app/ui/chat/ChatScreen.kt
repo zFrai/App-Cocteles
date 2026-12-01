@@ -89,6 +89,9 @@ import com.barcraft.app.model.MessageType
 import com.barcraft.app.model.REACTION_EMOJIS
 import com.barcraft.app.model.ReportReason
 import com.barcraft.app.ui.components.AudioPlayer
+import com.barcraft.app.ui.effects.neonBorder
+import com.barcraft.app.ui.effects.rememberNeonIgnition
+import com.barcraft.app.ui.effects.userNeon
 import com.barcraft.app.ui.components.EmptyState
 import com.barcraft.app.ui.components.LoadingBox
 import com.barcraft.app.ui.components.RemoteImage
@@ -453,6 +456,9 @@ private fun MessageItem(
     }
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
+        val neon = userNeon(message.senderName)
+        val fresh = remember(message.id) { System.currentTimeMillis() - message.createdAt in 0L..8_000L }
+        val ignition = rememberNeonIgnition(message.id, animate = fresh)
         val clickable = Modifier.combinedClickable(
             onClick = {
                 when (message.type) {
@@ -470,7 +476,10 @@ private fun MessageItem(
             )
             else -> Surface(
                 shape = shape, color = bubbleColor, contentColor = onBubble,
-                modifier = Modifier.widthIn(max = 300.dp).clip(shape).then(clickable)
+                // Borde neón del color de quien lo envía; los mensajes recién llegados se "encienden".
+                modifier = Modifier.widthIn(max = 300.dp)
+                    .neonBorder(neon, shape, intensity = { ignition.value })
+                    .clip(shape).then(clickable)
             ) {
                 Column(Modifier.padding(if (message.type == MessageType.TEXT || message.type == MessageType.AUDIO) 10.dp else 4.dp)) {
                     when (message.type) {

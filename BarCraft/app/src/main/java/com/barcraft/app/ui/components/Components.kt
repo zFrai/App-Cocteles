@@ -65,6 +65,7 @@ import coil.compose.AsyncImage
 import com.barcraft.app.R
 import com.barcraft.app.model.Role
 import com.barcraft.app.data.remote.LoadProblem
+import com.barcraft.app.ui.effects.avatarColorFor
 
 /** Mensaje centrado para listas vacías. */
 @Composable
@@ -122,11 +123,8 @@ fun UserAvatar(
     /** Foto ya conocida (p. ej. del perfil completo); evita leer el perfil otra vez. */
     photoId: String? = null
 ) {
-    val palette = listOf(
-        Color(0xFFE9C46A), Color(0xFF8ED3C0), Color(0xFFD3BBF5), Color(0xFFFFB59A),
-        Color(0xFF9ECAFF), Color(0xFFF4A3C0), Color(0xFFB5D98A)
-    )
-    val color = palette[(name.hashCode() and Int.MAX_VALUE) % palette.size]
+    // Mismo color que su neón en el chat y en su perfil (ui/effects/NeonColors.kt).
+    val color = avatarColorFor(name)
     val initials = name.trim().split(" ").filter { it.isNotBlank() }.take(2)
         .joinToString("") { it.first().uppercase() }.ifBlank { "?" }
     val photo = avatarPhotoId(uid, photoId)

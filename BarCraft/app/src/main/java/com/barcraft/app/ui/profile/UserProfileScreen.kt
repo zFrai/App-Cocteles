@@ -58,6 +58,8 @@ import com.barcraft.app.ui.components.LoadingBox
 import com.barcraft.app.ui.components.RoleBadge
 import com.barcraft.app.ui.components.SectionCard
 import com.barcraft.app.ui.components.UserAvatar
+import com.barcraft.app.ui.effects.NeonFlashText
+import com.barcraft.app.ui.effects.userNeon
 import com.barcraft.app.ui.navigation.LocalAppSession
 import com.barcraft.app.utils.appViewModel
 
@@ -153,7 +155,8 @@ private fun ProfileHeader(person: Person) {
         UserAvatar(p.name, size = 96.dp, uid = p.uid, photoId = p.photoId)
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(p.name, style = MaterialTheme.typography.headlineSmall)
+            // El nombre destella en neón (su color) al entrar en el perfil.
+            NeonFlashText(p.name, color = userNeon(p.name), style = MaterialTheme.typography.headlineSmall)
             if (p.privateAccount) {
                 Spacer(Modifier.width(6.dp))
                 Icon(Icons.Outlined.Lock, stringResource(R.string.person_private_account), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
