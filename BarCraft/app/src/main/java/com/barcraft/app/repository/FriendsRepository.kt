@@ -2,6 +2,7 @@ package com.barcraft.app.repository
 
 import com.barcraft.app.data.remote.Collections
 import com.barcraft.app.data.remote.snapshotFlow
+import com.barcraft.app.data.remote.snapshotFlowOrFail
 import com.barcraft.app.data.remote.toFollow
 import com.barcraft.app.data.remote.toFriendship
 import com.barcraft.app.data.remote.toPrivateSettings
@@ -20,7 +21,8 @@ import kotlinx.coroutines.tasks.await
  *
  * - Seguir es en un solo sentido: `follows/{followerUid_followedUid}` con estado "accepted" o, si la
  *   cuenta seguida es privada, "pending" hasta que la acepte.
- * - Favoritos y bloqueados son privados: `users/{uid}/private/settings` (solo los ve su dueño).
+ * - Favoritos, bloqueados, silenciados, restringidos y apodos son privados:
+ *   `users/{uid}/private/settings` (solo los ve su dueño; las reglas ya lo cubren).
  * - Al bloquear se borran los seguimientos entre los dos y se marca la conversación
  *   (`chats/{id}.blockedBy`) para que nadie pueda escribir.
  */
@@ -37,22 +39,28 @@ class FriendsRepository(private val db: FirebaseFirestore) {
     /** Id del seguimiento: quién sigue + "_" + a quién. Debe coincidir con firestore.rules. */
     fun followId(followerUid: String, followedUid: String): String = "${followerUid}_$followedUid"
 
-    /** A quién sigo yo (y a quién he pedido seguir). */
+    /** A quién sigo yo (y a quién he pedido seguir). Si Firestore la rechaza, el Flow falla (ver orOnProblem). */
     fun observeFollowing(myUid: String): Flow<List<Follow>> =
-        follows.whereEqualTo("followerId", myUid).snapshotFlow()
+        follows.whereEqualTo("followerId", myUid).snapshotFlowOrFail()
             .map { snap -> snap.documents.map { it.toFollow() } }
 
     /** Quién me sigue (y quién me ha pedido seguirme). */
     fun observeFollowers(myUid: String): Flow<List<Follow>> =
-        follows.whereEqualTo("followedId", myUid).snapshotFlow()
+        follows.whereEqualTo("followedId", myUid).snapshotFlowOrFail()
             .map { snap -> snap.documents.map { it.toFollow() } }
 
     fun observeSettings(myUid: String): Flow<PrivateSettings> =
         settingsDoc(myUid).snapshotFlow().map { it.toPrivateSettings() }
 
-    /** Sigue a [other]. Si su cuenta es privada queda como solicitud. */
+    /**
+     * Sigue a [other]. Si su cuenta es privada queda como solicitud.
+     * Si ya le sigo (o ya se lo he pedido) no hace nada: volver a escribir el documento sería
+     * una modificación, y las reglas solo dejan modificarlo a la cuenta seguida (para aceptar).
+     */
     suspend fun follow(me: UserProfile, other: UserProfile) {
-        follows.document(followId(me.uid, other.uid)).set(
+        val doc = follows.document(followId(me.uid, other.uid))
+        if (doc.get().await().exists()) return
+        doc.set(
             mapOf(
                 "followerId" to me.uid,
                 "followedId" to other.uid,
@@ -126,6 +134,25 @@ class FriendsRepository(private val db: FirebaseFirestore) {
     suspend fun unblock(myUid: String, otherUid: String) {
         settingsDoc(myUid).set(mapOf("blocked" to FieldValue.arrayRemove(otherUid)), SetOptions.merge()).await()
         markRoom(myUid, otherUid, blocked = false)
+    }
+
+    /** Silenciar: sus mensajes dejan de avisar. */
+    suspend fun setMuted(myUid: String, otherUid: String, muted: Boolean) = setInList(myUid, "muted", otherUid, muted)
+
+    /** Restringir: no avisa y su chat pasa a "Restringidos". La otra persona no se entera. */
+    suspend fun setRestricted(myUid: String, otherUid: String, restricted: Boolean) =
+        setInList(myUid, "restricted", otherUid, restricted)
+
+    /** Pone o quita (vacío) el apodo privado que le pongo a [otherUid]. */
+    suspend fun setNickname(myUid: String, otherUid: String, nickname: String) {
+        val clean = nickname.trim().take(PrivateSettings.NICKNAME_MAX)
+        val value: Any = if (clean.isEmpty()) FieldValue.delete() else clean
+        settingsDoc(myUid).set(mapOf("nicknames" to mapOf(otherUid to value)), SetOptions.merge()).await()
+    }
+
+    private suspend fun setInList(myUid: String, field: String, otherUid: String, add: Boolean) {
+        val change = if (add) FieldValue.arrayUnion(otherUid) else FieldValue.arrayRemove(otherUid)
+        settingsDoc(myUid).set(mapOf(field to change), SetOptions.merge()).await()
     }
 
     private suspend fun markRoom(myUid: String, otherUid: String, blocked: Boolean) {

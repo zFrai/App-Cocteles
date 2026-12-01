@@ -2,6 +2,8 @@
 
 package com.barcraft.app.ui.cocktails
 
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import com.barcraft.app.R
 import com.barcraft.app.ui.components.FitText
@@ -32,6 +34,7 @@ import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.PlaylistAdd
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
@@ -40,6 +43,7 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -80,7 +84,7 @@ import com.barcraft.app.ui.components.SectionCard
 import com.barcraft.app.ui.components.SectionTitle
 import com.barcraft.app.ui.components.rememberPhotoPicker
 import com.barcraft.app.ui.navigation.LocalAppSession
-import com.barcraft.app.utils.ImageUtils
+import com.barcraft.app.utils.IncomingShare
 import com.barcraft.app.utils.appViewModel
 import kotlin.math.roundToInt
 
@@ -101,10 +105,42 @@ fun CocktailEditorScreen(cocktailId: Long, onDone: () -> Unit) {
     var ingredientDialog by remember { mutableStateOf<Int?>(null) } // -1 = nuevo, n = editar
     var newStep by rememberSaveable { mutableStateOf("") }
 
+    // Volver atrás (gesto o X) con cambios sin guardar pregunta antes de perderlos.
+    val hasChanges by vm.hasChanges.collectAsStateWithLifecycle()
+    val unsaved = hasChanges || newStep.isNotBlank()
+    var confirmDiscard by remember { mutableStateOf(false) }
+    val close: () -> Unit = {
+        if (unsaved) confirmDiscard = true
+        else onDone()
+    }
+    BackHandler(enabled = unsaved && !loading) { confirmDiscard = true }
+    if (confirmDiscard) {
+        AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = { Text(stringResource(R.string.editor_discard_title)) },
+            text = { Text(stringResource(R.string.editor_discard_message)) },
+            confirmButton = {
+                TextButton(onClick = { confirmDiscard = false; vm.discard(); onDone() }) {
+                    Text(stringResource(R.string.editor_discard_confirm), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDiscard = false }) { Text(stringResource(R.string.editor_discard_keep_editing)) }
+            }
+        )
+    }
+
     // Cámara o galería: la foto se copia dentro de la app (la receta es local).
     val picker = rememberPhotoPicker { uri -> vm.pickImage(context, uri) }
 
     LaunchedEffect(Unit) { vm.errors.collect { snackbar.showSnackbar(it) } }
+    // URL o foto compartida desde otra app: el cóctel nuevo empieza con esa imagen.
+    // También si se comparte algo con este cóctel nuevo ya abierto.
+    LaunchedEffect(Unit) {
+        IncomingShare.pending.collect { if (it != null) vm.takeIncomingShare(context) }
+    }
+    val urlText by vm.imageUrlInput.collectAsStateWithLifecycle()
+    val urlStatus by vm.imageUrlStatus.collectAsStateWithLifecycle()
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -112,7 +148,7 @@ fun CocktailEditorScreen(cocktailId: Long, onDone: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = { FitText(if (vm.isEditing) stringResource(R.string.editor_title_edit) else stringResource(R.string.editor_title_new)) },
-                navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.Filled.Close, stringResource(R.string.action_close)) } },
+                navigationIcon = { IconButton(onClick = close) { Icon(Icons.Filled.Close, stringResource(R.string.action_close)) } },
                 actions = {
                     Button(onClick = { vm.save { onDone() } }, modifier = Modifier.padding(end = 8.dp)) {
                         FitText(stringResource(R.string.action_save))
@@ -138,7 +174,7 @@ fun CocktailEditorScreen(cocktailId: Long, onDone: () -> Unit) {
                         .clip(MaterialTheme.shapes.large)
                         .clickable { picker.choose() }
                 ) {
-                    CocktailImage(draft.imageUri, null, Modifier.fillMaxSize())
+                    CocktailImage(draft.imageUri, null, Modifier.fillMaxSize(), fullQuality = true)
                     Surface(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.9f),
@@ -152,17 +188,23 @@ fun CocktailEditorScreen(cocktailId: Long, onDone: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                var urlText by rememberSaveable(draft.id) {
-                    mutableStateOf(if (ImageUtils.isRemote(draft.imageUri)) draft.imageUri else "")
+                val urlError = when (urlStatus) {
+                    ImageUrlStatus.NOT_FOUND -> R.string.editor_image_url_not_found
+                    ImageUrlStatus.INVALID -> R.string.editor_image_url_invalid
+                    else -> null
                 }
                 OutlinedTextField(
                     value = urlText,
-                    onValueChange = {
-                        urlText = it
-                        if (ImageUtils.isRemote(it.trim())) vm.update { copy(imageUri = it.trim()) }
-                    },
+                    onValueChange = { vm.setImageUrl(it) },
                     label = { Text(stringResource(R.string.editor_image_url)) },
                     leadingIcon = { Icon(Icons.Outlined.Link, null) },
+                    trailingIcon = if (urlStatus == ImageUrlStatus.SEARCHING) {
+                        { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
+                    } else null,
+                    isError = urlError != null,
+                    supportingText = if (urlError != null) {
+                        { Text(stringResource(urlError)) }
+                    } else null,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -360,9 +402,9 @@ private fun ToggleItem(title: String, subtitle: String, checked: Boolean, onChan
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = { Text(subtitle) },
-        trailingContent = { Switch(checked = checked, onCheckedChange = onChange) },
+        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        modifier = Modifier.clickable { onChange(!checked) }
+        modifier = Modifier.toggleable(checked, role = Role.Switch, onValueChange = onChange)
     )
 }
 

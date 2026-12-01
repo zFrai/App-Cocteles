@@ -12,6 +12,7 @@ import com.barcraft.app.model.PrivateSettings
 import com.barcraft.app.model.Post
 import com.barcraft.app.model.ProfileLinks
 import com.barcraft.app.model.Report
+import com.barcraft.app.model.ReportTarget
 import com.barcraft.app.model.ReportReason
 import com.barcraft.app.model.ReportStatus
 import com.barcraft.app.model.RecipeVisibility
@@ -76,6 +77,7 @@ fun DocumentSnapshot.toChatMessage(): ChatMessage = ChatMessage(
     gifUrl = getString("gifUrl").orEmpty(),
     durationMs = getLong("durationMs") ?: 0L,
     reactions = stringMap("reactions"),
+    recipe = (get("recipe") as? Map<*, *>)?.let { sharedRecipeFrom(getString("recipeId").orEmpty(), it) },
     createdAt = millis("createdAt")
 )
 
@@ -102,6 +104,9 @@ fun DocumentSnapshot.toPrivateSettings(): PrivateSettings =
         favorites = stringList("favorites"),
         blocked = stringList("blocked"),
         followsMigrated = getBoolean("followsMigrated") ?: false,
+        muted = stringList("muted"),
+        restricted = stringList("restricted"),
+        nicknames = stringMap("nicknames"),
         notifications = NotificationPrefs(
             comments = getBoolean(NotificationPrefs.COMMENTS) ?: true,
             messages = getBoolean(NotificationPrefs.MESSAGES) ?: true,
@@ -152,24 +157,34 @@ fun DocumentSnapshot.toReport(): Report = Report(
     messageId = getString("messageId").orEmpty(),
     messageText = getString("messageText").orEmpty(),
     status = ReportStatus.from(getString("status")),
-    createdAt = millis("createdAt")
+    createdAt = millis("createdAt"),
+    target = ReportTarget.from(getString("targetType"), getString("messageId").orEmpty()),
+    targetId = getString("targetId").orEmpty(),
+    postId = getString("postId").orEmpty()
 )
 
-fun DocumentSnapshot.toSharedRecipe(): SharedRecipe = SharedRecipe(
+fun DocumentSnapshot.toSharedRecipe(): SharedRecipe =
+    sharedRecipeFrom(id, data.orEmpty(), updatedAt = millis("updatedAt"))
+
+/**
+ * Receta a partir de un mapa de Firestore: el documento `users/{uid}/recipes/{id}` o la copia
+ * que va dentro de un mensaje de chat (campo `recipe`, #113).
+ */
+fun sharedRecipeFrom(id: String, map: Map<*, *>, updatedAt: Long = 0L): SharedRecipe = SharedRecipe(
     id = id,
-    authorId = getString("authorId").orEmpty(),
-    authorName = getString("authorName").orEmpty().ifBlank { Txt.get(R.string.user_fallback_name) },
-    authorTag = getString("authorTag").orEmpty(),
-    visibility = RecipeVisibility.from(getString("visibility")),
-    name = getString("name").orEmpty(),
-    description = getString("description").orEmpty(),
-    category = getString("category").orEmpty(),
-    difficulty = (getLong("difficulty") ?: 2L).toInt(),
-    prepTimeMinutes = (getLong("prepTimeMinutes") ?: 5L).toInt(),
-    hasSmoke = getBoolean("hasSmoke") ?: false,
-    garnishDescription = getString("garnishDescription").orEmpty(),
-    imageUrl = getString("imageUrl").orEmpty(),
-    ingredients = (get("ingredients") as? List<*>)?.mapNotNull { item ->
+    authorId = map["authorId"] as? String ?: "",
+    authorName = (map["authorName"] as? String).orEmpty().ifBlank { Txt.get(R.string.user_fallback_name) },
+    authorTag = map["authorTag"] as? String ?: "",
+    visibility = RecipeVisibility.from(map["visibility"] as? String),
+    name = map["name"] as? String ?: "",
+    description = map["description"] as? String ?: "",
+    category = map["category"] as? String ?: "",
+    difficulty = (map["difficulty"] as? Number)?.toInt() ?: 2,
+    prepTimeMinutes = (map["prepTimeMinutes"] as? Number)?.toInt() ?: 5,
+    hasSmoke = map["hasSmoke"] as? Boolean ?: false,
+    garnishDescription = map["garnishDescription"] as? String ?: "",
+    imageUrl = map["imageUrl"] as? String ?: "",
+    ingredients = (map["ingredients"] as? List<*>)?.mapNotNull { item ->
         (item as? Map<*, *>)?.let {
             SharedIngredient(
                 name = it["name"] as? String ?: return@let null,
@@ -178,6 +193,26 @@ fun DocumentSnapshot.toSharedRecipe(): SharedRecipe = SharedRecipe(
             )
         }
     } ?: emptyList(),
-    steps = stringList("steps"),
-    updatedAt = millis("updatedAt")
+    steps = (map["steps"] as? List<*>)?.filterIsInstance<String>() ?: emptyList(),
+    updatedAt = updatedAt
+)
+
+/** Mapa que se guarda en Firestore (sin `updatedAt`, que pone cada sitio). Recorta textos largos. */
+fun SharedRecipe.toFirestoreMap(): Map<String, Any> = mapOf(
+    "authorId" to authorId,
+    "authorName" to authorName,
+    "authorTag" to authorTag,
+    "visibility" to visibility.id,
+    "name" to name.take(SharedRecipe.MAX_NAME),
+    "description" to description.take(SharedRecipe.MAX_TEXT),
+    "category" to category,
+    "difficulty" to difficulty,
+    "prepTimeMinutes" to prepTimeMinutes,
+    "hasSmoke" to hasSmoke,
+    "garnishDescription" to garnishDescription.take(SharedRecipe.MAX_TEXT),
+    "imageUrl" to imageUrl,
+    "ingredients" to ingredients.take(SharedRecipe.MAX_ITEMS).map {
+        mapOf("name" to it.name, "amount" to it.amount, "type" to it.type)
+    },
+    "steps" to steps.take(SharedRecipe.MAX_ITEMS).map { it.take(SharedRecipe.MAX_TEXT) }
 )

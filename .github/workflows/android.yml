@@ -1,0 +1,58 @@
+# Compila, ejecuta los tests unitarios y el lint de BarCraft en cada PR (#31, #80). Sin google-services.json ni secrets.properties:
+# la app compila en "modo local" (sin Firebase ni GIPHY), igual que un clon recién descargado.
+name: Android
+
+on:
+  pull_request:
+    branches: [Development, main]
+  push:
+    branches: [Development, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: BarCraft
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Compilar (debug)
+        run: ./gradlew assembleDebug --stacktrace
+
+      # Release con R8 (#76): comprueba que la minificación no rompe la compilación.
+      - name: Compilar (release con R8)
+        run: ./gradlew assembleRelease --stacktrace
+
+      # Si un test falla, el paso falla y la PR sale en rojo.
+      - name: Tests unitarios
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Lint
+        run: ./gradlew lintDebug --stacktrace
+
+      # Informes para ver qué falló: pestaña "Summary" del workflow > Artifacts.
+      - name: Guardar informes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: informes
+          path: |
+            BarCraft/app/build/reports/tests/
+            BarCraft/app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore

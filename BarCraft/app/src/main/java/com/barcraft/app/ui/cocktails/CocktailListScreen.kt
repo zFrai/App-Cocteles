@@ -51,7 +51,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,7 +76,9 @@ import com.barcraft.app.ui.components.CocktailImage
 import com.barcraft.app.ui.components.DifficultyDots
 import com.barcraft.app.ui.components.EmptyState
 import com.barcraft.app.ui.components.LoadingBox
-import com.barcraft.app.ui.components.StarRating
+import com.barcraft.app.model.RecipeVisibility
+import com.barcraft.app.ui.navigation.LocalAppSession
+import com.barcraft.app.utils.appContainer
 import com.barcraft.app.utils.appViewModel
 import androidx.compose.foundation.layout.WindowInsets
 
@@ -83,12 +90,34 @@ fun CocktailListScreen(
 ) {
     val vm = appViewModel { CocktailListViewModel(it.cocktailRepository) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val me = LocalAppSession.current.profile
+    val container = appContainer()
+    val snackbar = remember { SnackbarHostState() }
+
+    // Tras borrar (aquí o desde el detalle) sale "Deshacer". Si se deshace, vuelve también a Comunidad.
+    val deleted by vm.recentlyDeleted.collectAsStateWithLifecycle()
+    val deletedMessage = deleted?.let { stringResource(R.string.recipes_deleted, it.cocktail.name) }
+    val undoLabel = stringResource(R.string.action_undo)
+    LaunchedEffect(deleted) {
+        val message = deletedMessage ?: return@LaunchedEffect
+        val result = snackbar.showSnackbar(message, actionLabel = undoLabel, duration = SnackbarDuration.Long)
+        if (result == SnackbarResult.ActionPerformed) {
+            vm.undoDelete { restored ->
+                if (me != null && restored.cocktail.visibility != RecipeVisibility.PRIVATE.id) {
+                    container.recipeShareRepository.sync(me, restored)
+                }
+            }
+        } else {
+            vm.finishDelete()
+        }
+    }
     var toDelete by remember { mutableStateOf<CocktailEntity?>(null) }
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0),
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             LargeTopAppBar(
                 title = {
@@ -199,7 +228,15 @@ fun CocktailListScreen(
             title = { Text(stringResource(R.string.recipes_delete_title, c.name)) },
             text = { Text(stringResource(R.string.recipes_delete_message)) },
             confirmButton = {
-                TextButton(onClick = { vm.delete(c); toDelete = null }) {
+                TextButton(onClick = {
+                    vm.delete(c) {
+                        // Igual que desde el detalle: deja de verse en Comunidad.
+                        if (me != null && c.visibility != RecipeVisibility.PRIVATE.id) {
+                            container.recipeShareRepository.unshare(me.uid, c.id)
+                        }
+                    }
+                    toDelete = null
+                }) {
                     FitText(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
                 }
             },
@@ -240,18 +277,6 @@ private fun CocktailCard(
                     color = MaterialTheme.colorScheme.primary
                 )
                 Spacer(Modifier.height(6.dp))
-                if (c.ratingCount > 0) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        StarRating(c.averageRating, starSize = 14.dp)
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            stringResource(R.string.cocktail_rating_summary, c.averageRating, c.ratingCount),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(Modifier.height(4.dp))
-                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     DifficultyDots(c.difficulty)
                     Spacer(Modifier.width(10.dp))

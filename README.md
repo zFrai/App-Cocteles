@@ -1,6 +1,6 @@
 # 🍸 BarCraft
 
-Recetario de coctelería para Android con su propia comunidad. Los barmans guardan su carta de cócteles en el móvil (funciona **sin conexión**) y, si quieren, la comparten con sus seguidores o con todo el mundo. Además hay muro de publicaciones, chats en tiempo real, perfiles con @usuario y QR, y un panel de moderación para los administradores.
+Recetario de coctelería para Android con su propia comunidad. Los barmans guardan su carta de cócteles en el móvil (funciona **sin conexión**) y, si quieren, la comparten con sus seguidores o con todo el mundo. Los comensales descubren cócteles en la comunidad, los valoran y guardan sus favoritos. Además hay muro de publicaciones, chats en tiempo real, perfiles con @usuario y QR, y un panel de moderación para los administradores.
 
 **Android** · **Kotlin** · **Jetpack Compose** · **Firebase** · **minSdk 26 (Android 8.0)** · **Versión 1.3.0**
 
@@ -36,29 +36,35 @@ Recetario de coctelería para Android con su propia comunidad. Los barmans guard
 
 ## Funcionalidades
 
-### Recetario
-- **Crear, editar y eliminar** cócteles. Al eliminar se pide confirmación y se borran también sus ingredientes, pasos y valoraciones.
+### Recetario (Vista Barman)
+- El recetario es de **Barman y Admin**. Los comensales no tienen recetas propias: guardan las que les gustan en **Favoritos**.
+- **Crear, editar y eliminar** cócteles. Al eliminar se pide confirmación, se borran también sus ingredientes y pasos, y desde la lista se puede **deshacer**.
+- Si sales del editor con cambios sin guardar, se pide **confirmación**.
 - Cada ficha guarda **nombre** (obligatorio), **descripción**, **categoría** (Clásico, Tropical, Sour, Tiki, Highball, Sin alcohol…), **dificultad** (1 a 5) y **tiempo de preparación**.
 - **Ingredientes** como lista editable, con cantidad y tipo: Alcohol, Mezcla, Garnish o Extra.
 - **Procedimiento** como pasos numerados que se pueden reordenar.
 - **Humo:** indica si el cóctel se sirve ahumado.
 - **Garnish:** indica si lleva decoración y permite describirla.
 - **Favoritos** y filtro "Solo favoritos".
-- **Exportar recetas** a JSON como copia de seguridad.
-- Todo se guarda en el móvil con Room: las recetas funcionan sin cuenta y sin conexión.
+- **Exportar recetas** a JSON como copia de seguridad e **importarlas** desde ese archivo. Al importar se saltan las recetas que ya tienes (mismo nombre e ingredientes) y un archivo no válido no cambia nada.
+- Todo se guarda en el móvil con Room y funciona sin conexión. Cada cuenta ve solo sus recetas, aunque compartan móvil.
 
 ### Imágenes
 - Foto del cóctel desde la **cámara**, la **galería** o pegando una **URL**.
+- **Compartir con BarCraft** una foto o un enlace de imagen desde otra app crea un cóctel nuevo con esa imagen.
+- En las listas se cargan fotos ligeras (720 px) y en el detalle la foto completa, siempre entera, sin recortes.
 - Si no hay imagen, se muestra un icono por defecto.
 
 ### Lista y búsqueda
-- Tarjetas expandibles con foto, categoría, tiempo, ingredientes, humo, garnish y **promedio de estrellas**.
+- Tarjetas expandibles con foto, categoría, tiempo, ingredientes, humo y garnish.
 - **Buscador** en tiempo real por nombre o ingrediente, y filtros por categoría.
+- En **tablet** (ventanas de 840 dp o más) la lista y el detalle se ven lado a lado.
 
 ### Valoraciones
-- Cualquiera puede votar un cóctel con su **nombre**, una puntuación de **1 a 6 estrellas** y un comentario opcional.
-- La app calcula y muestra el **promedio** y el número de votos.
-- Solo Barman y Admin pueden **borrar** valoraciones.
+- Se valoran las recetas compartidas en **Comunidad**, con una puntuación de **1 a 6 estrellas** y un comentario opcional. Hace falta cuenta y no se pueden valorar las recetas propias.
+- **Una valoración por persona**, que no se edita. Si ya la diste, verás "Tu valoración".
+- Son **privadas**: todos ven la **media** y el número de votos, pero solo el autor de la receta (y el Admin) ve quién valoró y qué comentó.
+- El barman ve las valoraciones recibidas en la pestaña Valoraciones de su receta y puede **borrarlas**.
 
 ### Visibilidad de las recetas
 Cada receta puede ser:
@@ -69,7 +75,11 @@ Cada receta puede ser:
 | **Seguidores** | Tus seguidores, en Comunidad > Recetas. |
 | **Pública** | Cualquiera, en Comunidad > Recetas. |
 
-Las recetas compartidas se pueden **guardar en tu recetario** con el crédito de su autor. Las fotos guardadas en el móvil no se suben.
+En la Vista Barman, las recetas compartidas se pueden **guardar en tu recetario** con el crédito de su autor. Las fotos guardadas en el móvil no se suben.
+
+### Favoritos (Vista Cliente)
+- El botón ❤ de una receta de Comunidad o recibida por chat la guarda en la pestaña **Favoritos**.
+- Se guarda una copia, así que sigue ahí aunque su autor la cambie o la quite.
 
 ### Comunidad
 - Muro con dos pestañas: **Recetas** compartidas y **Publicaciones**.
@@ -77,39 +87,46 @@ Las recetas compartidas se pueden **guardar en tu recetario** con el crédito de
 - **Me gusta**, **comentarios** y botón para escribir al autor.
 - **Guardados:** el marcador guarda una publicación ajena en Perfil > Guardados. Si su autor la edita, verás "@nombre #1234 ha cambiado su post".
 - **Mis publicaciones:** editar o borrar lo que has publicado.
+- **Denunciar** cualquier contenido ajeno: perfiles, publicaciones, comentarios, recetas compartidas y mensajes.
 
 ### Personas, seguidores y QR
 - Cada cuenta tiene un **@usuario** único y fijo, como `@laura #4821`.
 - **Buscar** personas por nombre o por `@nombre #1234`.
+- **Perfil de otra persona:** foto, @usuario, rol, descripción, redes y dónde trabaja. Si la cuenta es privada, solo lo ve quien la sigue.
 - **Seguir** en un solo sentido. Si la cuenta es **privada**, seguirla envía una **solicitud** que se acepta o se rechaza en Chats > Solicitudes.
 - Pestañas de **Seguidores**, **Siguiendo**, **Solicitudes** y **Bloqueados**, con favoritos marcados con ★.
 - **QR del perfil:** quien lo escanee desde Buscar te sigue automáticamente (o te envía una solicitud si tu cuenta es privada).
 
 ### Chats
 - Mensajes en **tiempo real** con cuentas públicas o con quien os seguís los dos.
-- **Texto, fotos, notas de voz** (hasta 3 minutos), **GIFs y stickers** de GIPHY.
+- **Texto, fotos, notas de voz** (hasta 3 minutos), **GIFs y stickers** de GIPHY y **recetas** compartidas. Sin clave de GIPHY, el botón de GIFs no aparece.
 - **Reacciones**, **borrar para todos** y guardar fotos en la galería.
 - **Bloquear** a una persona y **denunciar** una cuenta o un mensaje concreto.
 - Las fotos y audios se descargan la primera vez que se abren, y desde Perfil se pueden borrar las descargas para liberar espacio.
 
 ### Perfil
-- **Foto de perfil**, nombre visible y **descripción** de hasta 250 caracteres.
+- **Foto de perfil** con recorte a elegir, nombre visible y **descripción** de hasta 250 caracteres.
 - **Dónde encontrarme** (opcional): Instagram, TikTok, X, web y el local donde trabajas.
-- **Cuenta privada** y avisos de comentarios, mensajes y seguidores (las notificaciones push llegarán más adelante).
-- **9 temas** con versión clara y oscura: Deluxe/Champán, Volcán/Terracota, Abisal/Laguna, Tormenta/Cielo, Absenta/Menta, Granadina/Fresa, Medianoche/Lavanda, Negroni/Spritz y Espresso/Crema. Desliza la ficha a la derecha para el modo oscuro o a la izquierda para el claro.
+- **Cuenta privada**.
+- **Avisos** de mensajes, seguidores y comentarios, con un interruptor para cada uno. Son notificaciones locales: llegan mientras la app está abierta o en segundo plano, pero no si Android la cierra del todo.
+- **Vista Cliente:** Barman y Admin pueden pasar a la vista de comensal con un interruptor, y volver cuando quieran sin perder sus recetas.
+- **Solicitud "Soy barman"** para los comensales (ver [Roles y permisos](#roles-y-permisos)).
+- **Temas** para todos los usuarios: 9 con versión clara y oscura (Deluxe/Champán, Volcán/Terracota, Abisal/Laguna, Tormenta/Cielo, Absenta/Menta, Granadina/Fresa, Medianoche/Lavanda, Negroni/Spritz y Espresso/Crema) y **Noche**, que solo es oscuro. Desliza la ficha a la derecha para el modo oscuro o a la izquierda para el claro.
 
 ### Cuenta y seguridad
-- Registro e inicio de sesión con **email y contraseña** o con **Google**.
+- Registro e inicio de sesión con **email y contraseña** o con **Google**. Toda cuenta nueva empieza como **Comensal**.
+- **¿Olvidaste tu contraseña?** envía un enlace al email para cambiarla.
 - **Entrar con huella** después de cerrar sesión: el acceso se guarda cifrado con una clave del Android Keystore.
 - **Bloqueo de la app con huella y PIN**: cada 30 entradas con huella se pide el PIN. El PIN olvidado se recupera con la contraseña o con la misma cuenta de Google.
-- **Modo sin cuenta:** se puede entrar como comensal invitado y usar solo el recetario.
-- **Modo local:** sin `google-services.json` la app compila y funciona igual, solo con recetas.
+- **Modo invitado (sin cuenta):** solo mirar. Se ve Comunidad (publicaciones, recetas públicas, comentarios y medias), y cualquier acción (me gusta, comentar, valorar, Favoritos, chatear, denunciar) pide iniciar sesión.
+- **Modo local:** si se quita `google-services.json`, la app compila y funciona igual, solo con recetas (Vista Barman, sin roles).
 
 ### Moderación (Admin)
 - **Panel de Admin** en Perfil > Configuración, con recuento de usuarios por rol.
 - **Usuarios:** buscar, cambiar el rol y bloquear o desbloquear cuentas.
 - **Publicaciones:** ver y borrar cualquier publicación.
-- **Denuncias:** marcarlas como revisadas, descartarlas o bloquear la cuenta denunciada.
+- **Denuncias:** ver el tipo de contenido y abrirlo, marcarlas como revisadas, descartarlas o bloquear la cuenta denunciada.
+- **Solicitudes de barman:** revisar los datos (y la foto del título), y aceptar o rechazar con un motivo.
 
 ### Textos
 - Todos los textos de la app están en `res/values/strings.xml`, listos para editarlos o traducirlos.
@@ -119,29 +136,37 @@ Las recetas compartidas se pueden **guardar en tu recetario** con el crédito de
 ## Pantallas
 
 ```
-Inicio de sesión ─┬─ Email / Google / Huella
-                  ├─ Crear cuenta (Barman o Comensal)
-                  └─ Entrar sin cuenta
+Inicio de sesión ─┬─ Email / Google / Huella · ¿Olvidaste tu contraseña?
+                  ├─ Crear cuenta (empieza como Comensal)
+                  └─ Entrar sin cuenta (invitado, solo mirar)
         │
         ▼
 Bloqueo (huella / PIN)
         │
         ▼
+Vista Barman (Barman y Admin)
 ┌──────────┬────────────┬────────┬─────────┬──────────┐
 │ Recetas  │ Comunidad  │ Chats  │ Buscar  │ Perfil   │
 └──────────┴────────────┴────────┴─────────┴──────────┘
+Vista Cliente (Comensal, invitado, o Barman y Admin con "Vista Cliente")
+┌────────────┬────────────┬────────┬─────────┬──────────┐
+│ Comunidad  │ Favoritos  │ Chats  │ Buscar  │ Perfil   │
+└────────────┴────────────┴────────┴─────────┴──────────┘
  Recetas ──┬── [ + ] ─────────────→ Nuevo cóctel
            └── [Tarjeta] ─────────→ Detalle ─┬─ Editar
-                                             ├─ Eliminar → confirmar
-                                             ├─ Valorar (nombre + estrellas)
+                                             ├─ Eliminar → confirmar → Deshacer
+                                             ├─ Valoraciones recibidas (borrar)
                                              └─ Compartir en la comunidad
- Comunidad ─┬─ Recetas ───────────→ Receta compartida → Guardar en mis recetas
+ Comunidad ─┬─ Recetas ───────────→ Receta compartida ─┬─ Valorar · Denunciar
+            │                                          └─ Guardar en mis recetas / ❤ Favoritos
             └─ Publicaciones ─────→ Publicación (comentarios) · [Publicar]
+ Favoritos ─── [Tarjeta] ─────────→ Ficha del favorito → Quitar
  Chats ─────┬─ Chats ─────────────→ Conversación
-            └─ Seguidores · Siguiendo · Solicitudes · Bloqueados
- Buscar ────── Personas · Escanear QR
- Perfil ────┬─ Editar perfil · Mi QR · Dónde encontrarme · Tema
-            ├─ Mis publicaciones · Guardados
+            └─ Seguidores · Siguiendo · Solicitudes · Bloqueados → Perfil de otra persona
+ Buscar ────── Personas · Escanear QR → Perfil de otra persona
+ Perfil ────┬─ Editar perfil · Mi QR · Dónde encontrarme · Tema · Vista Cliente
+            ├─ Mis publicaciones · Guardados · Soy barman (comensales)
+            ├─ Exportar / Importar recetas (Vista Barman)
             └─ Configuración ─────→ Panel de Admin (solo Admin)
 ```
 
@@ -149,17 +174,23 @@ Bloqueo (huella / PIN)
 |---|---|---|
 | Acceso | `ui/auth/AuthScreens.kt` | Iniciar sesión, registrarse, Google, huella y modo invitado. |
 | Bloqueo | `ui/lock/LockScreens.kt` | Crear PIN, desbloquear con huella o PIN y recuperar el PIN. |
-| Recetas | `ui/cocktails/CocktailListScreen.kt` | Lista, búsqueda, filtros y favoritos. |
-| Detalle | `ui/cocktails/CocktailDetailScreen.kt` | Ingredientes, preparación, valoraciones y acciones. |
+| Recetas | `ui/cocktails/RecipesPane.kt` | Lista y detalle lado a lado en tablet, o solo la lista en el móvil. |
+| Lista de recetas | `ui/cocktails/CocktailListScreen.kt` | Lista, búsqueda, filtros, favoritos y deshacer al eliminar. |
+| Detalle | `ui/cocktails/CocktailDetailScreen.kt` | Ingredientes, preparación, valoraciones recibidas y acciones. |
 | Editor | `ui/cocktails/CocktailEditorScreen.kt` | Formulario completo del cóctel, su foto y su visibilidad. |
 | Comunidad | `ui/social/FeedScreen.kt` | Muro de recetas compartidas y publicaciones. |
+| Receta compartida | `ui/social/SharedRecipes.kt` | Receta de otra persona, con valorar, Favoritos y denunciar. |
+| Favoritos | `ui/social/Favorites.kt` | Recetas guardadas en la Vista Cliente. |
 | Publicación | `ui/social/PostDetailScreen.kt` | Publicación con sus comentarios. |
 | Nueva publicación | `ui/social/ComposePostScreen.kt` | Texto, foto y receta adjunta. |
 | Chats | `ui/chat/ChatListScreen.kt` | Conversaciones, seguidores, solicitudes y bloqueados. |
-| Conversación | `ui/chat/ChatScreen.kt` | Mensajes, fotos, audio, GIFs, reacciones y denuncias. |
+| Conversación | `ui/chat/ChatScreen.kt` | Mensajes, fotos, audio, GIFs, recetas, reacciones y denuncias. |
 | Buscar | `ui/chat/PeopleScreen.kt` | Buscar personas y escanear su QR. |
-| Perfil | `ui/profile/ProfileScreen.kt` | Datos, tema, QR, ajustes, seguridad y exportar. |
-| Admin | `ui/admin/AdminScreen.kt` | Usuarios, publicaciones y denuncias. |
+| Perfil de otra persona | `ui/profile/UserProfileScreen.kt` | Datos públicos, seguir, escribir y denunciar. |
+| Perfil | `ui/profile/ProfileScreen.kt` | Datos, tema, QR, Vista Cliente, avisos, seguridad, exportar e importar. |
+| Recorte de la foto | `ui/profile/AvatarCropScreen.kt` | Elegir el recorte de la foto de perfil. |
+| Soy barman | `ui/profile/BarmanRequestSection.kt` | Solicitud para pasar de Comensal a Barman y su estado. |
+| Admin | `ui/admin/AdminScreen.kt` | Usuarios, publicaciones, denuncias y solicitudes de barman. |
 
 ---
 
@@ -167,15 +198,24 @@ Bloqueo (huella / PIN)
 
 | Acción | Invitado | Comensal | Barman | Admin |
 |---|:-:|:-:|:-:|:-:|
-| Recetario en el móvil | ✅ | ✅ | ✅ | ✅ |
-| Valorar cócteles | ✅ | ✅ | ✅ | ✅ |
-| Borrar valoraciones | | | ✅ | ✅ |
-| Compartir recetas, comunidad y chat | | ✅ | ✅ | ✅ |
-| Comentar y dar me gusta | | ✅ | ✅ | ✅ |
+| Ver Comunidad (publicaciones, recetas públicas, comentarios y medias) | ✅ | ✅ | ✅ | ✅ |
+| Recetario propio: crear, editar, exportar e importar | | | ✅ | ✅ |
+| Compartir recetas en Comunidad | | | ✅ | ✅ |
+| Guardar recetas en Favoritos | | ✅ | ✅ * | ✅ * |
+| Valorar recetas de otros | | ✅ | ✅ | ✅ |
+| Ver y borrar las valoraciones de sus recetas | | | ✅ | ✅ |
+| Comentar, dar me gusta, seguir, chatear y denunciar | | ✅ | ✅ | ✅ |
 | Publicar en el muro | | | ✅ | ✅ |
-| Moderar, cambiar roles y bloquear | | | | ✅ |
+| Pedir ser Barman | | ✅ | | |
+| Moderar, cambiar roles, bloquear y revisar solicitudes de barman | | | | ✅ |
 
-Al registrarse cada persona elige **Barman** o **Comensal**. El rol de **Admin** solo lo da otro Admin (el primero se pone a mano en Firestore, ver [Puesta en marcha](#puesta-en-marcha)). Los permisos están en `model/Role.kt` y se repiten en `firestore.rules`.
+\* En la Vista Cliente.
+
+- **Invitado:** solo mira. Cualquier acción muestra "Inicia sesión para…" con un botón al inicio de sesión.
+- **Comensal:** usa siempre la **Vista Cliente**. No tiene recetas propias: guarda las que le gustan en Favoritos.
+- **Barman y Admin:** usan la **Vista Barman** y pueden pasar a la Vista Cliente desde Perfil. El cambio se guarda en el móvil y sus recetas siguen ahí al volver.
+
+Al registrarse, todo el mundo es **Comensal**. Para ser **Barman** se envía la solicitud **"Soy barman"** desde Perfil (local y contacto, o título y su foto si no trabajas en un local) y la revisa un Admin. Si se rechaza, hay que esperar 6 meses para volver a pedirlo. El rol de **Admin** solo lo da otro Admin (el primero se pone a mano en Firestore, ver [Puesta en marcha](#puesta-en-marcha)). Los permisos están en `model/Role.kt` y `ui/navigation/Session.kt`, y se repiten en `firestore.rules`.
 
 ---
 
@@ -194,6 +234,8 @@ Al registrarse cada persona elige **Barman** o **Comensal**. El rol de **Admin**
 | GIFs y stickers | API de GIPHY |
 | QR | ZXing (generar) y Google Code Scanner (leer, sin permiso de cámara) |
 | Asíncrono | Kotlin Coroutines y Flow |
+| Tests | JUnit 4, Robolectric y Room en memoria |
+| CI | GitHub Actions: compila debug y release (R8), tests unitarios y lint en cada PR |
 
 ---
 
@@ -216,7 +258,7 @@ Al registrarse cada persona elige **Barman** o **Comensal**. El rol de **Admin**
    git checkout Development
    ```
 2. En Android Studio, abre la carpeta **`BarCraft`** con **File → Open** y espera a que termine la sincronización de Gradle.
-3. Elige un dispositivo o emulador y pulsa **Run ▶**. Así ya funciona en modo local (solo recetas).
+3. Elige un dispositivo o emulador y pulsa **Run ▶**. El repositorio ya incluye `google-services.json`, así que la app se conecta al proyecto de Firebase de BarCraft (comunidad, chat y roles).
 
 También se puede compilar desde la terminal:
 ```bash
@@ -224,27 +266,36 @@ cd BarCraft
 ./gradlew assembleDebug
 ```
 
-### Conectar Firebase (comunidad, chat y roles)
-La guía completa paso a paso está en [`BarCraft/FIREBASE_SETUP.md`](BarCraft/FIREBASE_SETUP.md). En resumen:
+### Firebase (comunidad, chat y roles)
+`BarCraft/app/google-services.json` está en el repositorio y apunta al proyecto de Firebase de BarCraft. Su clave de API está restringida a la app `com.barcraft.app` firmada con las claves registradas, así que no sirve desde otras apps. Si lo quitas, la app compila en **modo local** (solo recetas).
+
+Para usar **tu propio proyecto** de Firebase, la guía completa paso a paso está en [`BarCraft/FIREBASE_SETUP.md`](BarCraft/FIREBASE_SETUP.md). En resumen:
 
 1. Crea un proyecto en la [consola de Firebase](https://console.firebase.google.com) y registra una app Android con el paquete **`com.barcraft.app`**.
-2. Descarga **`google-services.json`** y cópialo en `BarCraft/app/google-services.json`.
+2. Descarga tu **`google-services.json`** y sustituye el de `BarCraft/app/google-services.json`.
 3. En **Authentication**, activa **Correo electrónico/contraseña** y, si quieres, **Google**.
 4. Para Google, añade las huellas **SHA-1** de debug y release (`./gradlew signingReport`) en la configuración de la app de Firebase y **vuelve a descargar** `google-services.json`.
 5. Crea **Firestore Database** en modo producción, pega el contenido de [`BarCraft/firestore.rules`](BarCraft/firestore.rules) en la pestaña **Reglas** y pulsa **Publicar**.
-6. Crea el índice de **Comunidad > Recetas**: en Firestore > Índices > **Exenciones de campo único**, colección `recipes`, campo `visibility`, ámbito **Grupo de colecciones**, ascendente. (También aparece un enlace para crearlo en Logcat la primera vez que abres esa pestaña).
+6. Crea el índice de **Comunidad > Recetas**: en Firestore > Índices > **Exenciones de campo único**, colección `recipes`, campo `visibility`, ámbito **Grupo de colecciones**, ascendente. (También aparece un enlace para crearlo en Logcat la primera vez que abres esa pestaña, y el mismo índice está en [`BarCraft/firestore.indexes.json`](BarCraft/firestore.indexes.json) para la Firebase CLI).
 7. Para el primer Admin: regístrate, abre tu documento en `users` y cambia `role` a `admin`.
 
-> **Cada vez que cambie `firestore.rules` hay que volver a publicarlas** en la consola de Firebase.
+> **Cada vez que cambie `firestore.rules` hay que volver a publicarlas** en la consola de Firebase. La versión actual es la **v3.6** (lo pone al principio del archivo).
 
 ### Clave de GIPHY
 Copia `BarCraft/secrets.properties.example` como `BarCraft/secrets.properties` y pon tu clave:
 ```properties
 GIPHY_API_KEY=tu_clave_de_giphy
 ```
-Sin clave, la app funciona igual pero sin GIFs ni stickers.
+Sin clave, la app funciona igual pero sin GIFs ni stickers (el botón no aparece).
 
-> `google-services.json` y `secrets.properties` están en `.gitignore`: **no se suben al repositorio**. Cada persona usa los suyos.
+> `secrets.properties` está en `.gitignore`: **no se sube al repositorio** y cada persona usa su propia clave de GIPHY. `google-services.json`, en cambio, **sí está en el repositorio**.
+
+### Tests
+```bash
+cd BarCraft
+./gradlew testDebugUnitTest          # tests unitarios (permisos, vistas, valoraciones, Room, PIN…)
+./gradlew connectedDebugAndroidTest  # migraciones de Room, con un móvil o emulador conectado
+```
 
 ---
 
@@ -254,27 +305,38 @@ Sin clave, la app funciona igual pero sin GIFs ni stickers.
 App-Cocteles/
 ├── README.md
 ├── LICENSE
+├── .github/
+│   ├── CODEOWNERS
+│   └── workflows/                   CI de Android y comprobación del origen de las PRs a main
 └── BarCraft/                        Proyecto de Android Studio
     ├── build.gradle.kts
     ├── settings.gradle.kts
     ├── gradle/libs.versions.toml    Versiones de todas las dependencias
     ├── firestore.rules              Reglas de seguridad de Firestore
+    ├── firestore.indexes.json       Índice de Comunidad > Recetas para la Firebase CLI
     ├── FIREBASE_SETUP.md            Guía para conectar Firebase
     ├── secrets.properties.example   Plantilla para la clave de GIPHY
     └── app/
-        ├── build.gradle.kts         Configuración del módulo (SDK, dependencias)
+        ├── build.gradle.kts         Configuración del módulo (SDK, dependencias, R8)
+        ├── google-services.json     Configuración de Firebase
+        ├── proguard-rules.pro       Reglas de R8 para la release
         ├── schemas/                 Esquemas exportados de Room
-        └── src/main/
-            ├── AndroidManifest.xml
-            ├── java/com/barcraft/app/
-            │   ├── data/local/      Room (AppDatabase, CocktailDao, entidades), PIN, ajustes y huella
-            │   ├── data/remote/     Firebase y conversión de documentos de Firestore
-            │   ├── model/           Roles, visibilidad, usuarios, chats, denuncias…
-            │   ├── repository/      Recetas, cuentas, seguidores, chat, comunidad, GIPHY, media
-            │   ├── ui/              Pantallas Compose: auth, lock, cocktails, social, chat,
-            │   │                    profile, qr, admin, navigation, components y theme
-            │   └── utils/           Bloqueo de la app, audio, imágenes, fechas y textos
-            └── res/                 strings.xml, colores, temas e iconos
+        └── src/
+            ├── main/
+            │   ├── AndroidManifest.xml
+            │   ├── java/com/barcraft/app/
+            │   │   ├── data/local/      Room (AppDatabase, CocktailDao, entidades), PIN, ajustes y huella
+            │   │   ├── data/remote/     Firebase y conversión de documentos de Firestore
+            │   │   ├── model/           Roles, visibilidad, usuarios, chats, denuncias, solicitudes…
+            │   │   ├── notifications/   Avisos locales de mensajes, seguidores y comentarios
+            │   │   ├── repository/      Recetas, cuentas, seguidores, chat, comunidad, favoritos,
+            │   │   │                    valoraciones, solicitudes, GIPHY, media
+            │   │   ├── ui/              Pantallas Compose: auth, lock, cocktails, social, chat,
+            │   │   │                    profile, qr, admin, navigation, components y theme
+            │   │   └── utils/           Bloqueo de la app, audio, imágenes, fechas y textos
+            │   └── res/                 strings.xml, colores, temas e iconos
+            ├── test/                    Tests unitarios (JUnit y Robolectric)
+            └── androidTest/             Tests de migraciones de Room
 ```
 
 ---
@@ -303,15 +365,16 @@ Cocktail 1 ──┬── N Ingredient
 | hasSmoke | Boolean | Se sirve ahumado |
 | hasGarnish / garnishDescription | Boolean / String | Lleva garnish y cuál |
 | isFavorite | Boolean | Marcado como favorito |
-| averageRating / ratingCount | Float / Int | Promedio y número de votos |
+| averageRating / ratingCount | Float / Int | Media local antigua (ya no se muestra) |
 | visibility | String | `private`, `followers` o `public` |
+| ownerId | String | uid de la cuenta dueña (vacío para el modo local) |
 | createdAt | Long | Fecha de creación |
 
 - **ingredients** · `cocktailId`, `name`, `amount`, `type` (Alcohol, Mezcla, Garnish, Extra), `position`
 - **steps** · `cocktailId`, `position`, `instruction`
-- **ratings** · `cocktailId`, `voterName`, `stars` (1 a 6), `comment`, `createdAt`
+- **ratings** · `cocktailId`, `voterName`, `stars` (1 a 6), `comment`, `createdAt`. Valoraciones locales antiguas: se conservan, pero ya no se muestran (las valoraciones viven en Firestore).
 
-Ingredientes, pasos y valoraciones se borran en cascada con su cóctel.
+Ingredientes, pasos y valoraciones se borran en cascada con su cóctel. La base de datos va por la **versión 3** y sus migraciones no borran recetas.
 
 ### En la nube (Firestore)
 
@@ -319,14 +382,19 @@ Ingredientes, pasos y valoraciones se borran en cascada con su cóctel.
 |---|---|
 | `users/{uid}` | Perfil: nombre, rol, @tag, foto, descripción, enlaces, cuenta privada, bloqueo |
 | `users/{uid}/recipes` | Recetas compartidas (Seguidores o Pública) |
+| `users/{uid}/recipeRatings/{receta}` | Media pública de una receta (`sum`, `count`) |
+| `users/{uid}/recipeRatings/{receta}/votes/{uid}` | Una valoración por persona, solo visible para el autor, quien votó y el Admin |
+| `users/{uid}/favorites` | Favoritos, con una copia de cada receta |
 | `users/{uid}/saved` | Publicaciones guardadas (privado) |
 | `users/{uid}/private` | Ajustes privados, como la lista de bloqueados |
+| `emails/{uid}` | Email de la cuenta, fuera del perfil público |
+| `barmanRequests/{uid}` | Solicitudes "Soy barman" |
 | `tags/{tag}` | Reserva del @usuario para que no se repita |
 | `follows/{a}_{b}` | Seguimientos y solicitudes |
 | `chats/{roomId}/messages` | Conversaciones y mensajes |
 | `posts/{postId}/comments` | Publicaciones del muro y sus comentarios |
-| `media/{id}` | Fotos y notas de voz (hasta ~900 KB cada una) |
-| `reports` | Denuncias, solo visibles para el Admin |
+| `media/{id}` | Fotos y notas de voz (hasta ~900 KB cada una). Las privadas, como la foto del título, solo las ven su dueño y el Admin |
+| `reports` | Denuncias de perfiles, mensajes, publicaciones, comentarios y recetas, solo visibles para el Admin |
 
 No se usa Firebase Storage: las fotos se comprimen y se guardan en Firestore, así todo cabe en el plan gratuito.
 
@@ -336,14 +404,24 @@ No se usa Firebase Storage: las fotos se comprimen y se guardan en Firestore, as
 
 El trabajo pendiente está en los [issues](https://github.com/zFrai/App-Cocteles/issues) del repositorio:
 
-- [ ] **Build:** compilar en cada PR con GitHub Actions (#31), ejecutar tests y lint en el CI (#80) y activar R8 en la release (#76).
-- [ ] **Base de datos:** que Room no borre las recetas al subir la versión de la BD (#73) y guardar su esquema en el repo (#74).
-- [ ] **Recetas:** importar recetas desde JSON (#75).
-- [ ] **Formulario:** confirmar antes de salir con cambios (#46) y deshacer al eliminar un cóctel (#47).
-- [ ] **Valoraciones:** editar un voto (#62).
-- [ ] **Tests:** permisos por rol (#77), CocktailDao (#78) y bloqueo con PIN (#79).
-- [ ] **Tablet:** diseño adaptado a pantallas grandes (#67).
-- [ ] **Notificaciones push** con Firebase Cloud Messaging.
+Hecho en `Development`:
+
+- [x] **Build:** compilar en cada PR con GitHub Actions (#31), tests y lint en el CI (#80) y R8 en la release (#76, falta probar la release en el móvil).
+- [x] **Base de datos:** Room no borra las recetas al subir la versión de la BD (#73) y su esquema está en el repo (#74).
+- [x] **Recetas:** importar recetas desde JSON (#75).
+- [x] **Formulario:** confirmar antes de salir con cambios (#46) y deshacer al eliminar un cóctel (#47).
+- [x] **Tests:** permisos por rol (#77), CocktailDao (#78) y bloqueo con PIN (#79).
+- [x] **Tablet:** lista y detalle lado a lado en pantallas grandes (#67).
+- [x] **Roles:** Vista Cliente y Vista Barman, Favoritos e invitado en modo lectura (#123, #117), y solicitudes de barman (#125).
+- [x] **Valoraciones privadas** en Comunidad (#120). Sustituye a editar un voto (#62).
+- [x] **Denunciar** cualquier contenido (#116).
+
+Pendiente:
+
+- [ ] **Notificaciones push** con la app cerrada, con Firebase Cloud Messaging (#115). Hoy los avisos son locales.
+- [ ] **Perfil de otra persona:** favoritos y filtros (#119).
+- [ ] **Animaciones de ocio nocturno** para clientes (#124).
+- [ ] **Interfaz:** revisar a mano el tema claro, el oscuro y el texto grande (#112).
 
 ---
 
@@ -352,7 +430,8 @@ El trabajo pendiente está en los [issues](https://github.com/zFrai/App-Cocteles
 1. Crea una rama desde `Development` (por ejemplo `feature/importar-json`).
 2. Haz commits pequeños y descriptivos.
 3. Si cambias `firestore.rules`, dilo en el PR para volver a publicarlas.
-4. Abre un Pull Request hacia `Development` enlazando el issue que resuelve.
+4. Abre un Pull Request hacia `Development` enlazando el issue que resuelve. El CI compila, pasa los tests y el lint.
+5. Solo @zFrai fusiona. `main` solo recibe PRs desde `Development` o desde ramas `hotfix/*`.
 
 ---
 

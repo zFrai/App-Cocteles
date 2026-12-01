@@ -1,0 +1,45 @@
+# Comprueba que las PR hacia main solo vengan de Development o de una rama hotfix/* de zFrai.
+# Usa pull_request_target para que se ejecute la versión de este archivo que hay en main,
+# y así una PR no pueda modificar la comprobación para saltársela. No descarga código de la PR.
+name: Origen de la rama
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+
+permissions: {}
+
+jobs:
+  origen-de-rama:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Comprobar rama de origen
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPO: ${{ github.repository }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          OWNER: zFrai
+        run: |
+          echo "PR de '$AUTHOR' desde '$HEAD_REPO:$HEAD_REF'"
+          if [ "$HEAD_REPO" != "$BASE_REPO" ]; then
+            echo "::error::Las PR hacia main no pueden venir de un fork."
+            exit 1
+          fi
+          if [ "$HEAD_REF" = "Development" ]; then
+            echo "OK: viene de Development."
+            exit 0
+          fi
+          case "$HEAD_REF" in
+            hotfix/*)
+              if [ "$(echo "$AUTHOR" | tr '[:upper:]' '[:lower:]')" = "$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')" ]; then
+                echo "OK: hotfix de $OWNER."
+                exit 0
+              fi
+              echo "::error::Solo $OWNER puede abrir PR de hotfix hacia main."
+              exit 1
+              ;;
+          esac
+          echo "::error::Hacia main solo se aceptan PR desde Development o hotfix/* de $OWNER. Abre la PR hacia Development."
+          exit 1

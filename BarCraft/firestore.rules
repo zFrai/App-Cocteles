@@ -1,6 +1,8 @@
 rules_version = '2';
 
-// Reglas de seguridad de BarCraft (v3).
+// Reglas de seguridad de BarCraft (v3.6).
+// v3.6 (#116): se denuncian también perfiles, publicaciones, comentarios y recetas.
+// v3.5 (#123): el invitado (sin sesión) lee lo público; solo Barman y Admin suben recetas; Favoritos.
 // Pégalas en Firebase Console > Firestore Database > Reglas > Publicar.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -18,6 +20,8 @@ service cloud.firestore {
     function active() { return signedIn() && me().banned != true; }
     // Debe coincidir con Permissions.canPublishPosts en model/Role.kt
     function canPublish() { return active() && me().role in ['barman', 'admin']; }
+    // Debe coincidir con Permissions.canCreateRecipes: los comensales no tienen recetas (#123).
+    function canHaveRecipes() { return active() && me().role in ['barman', 'admin']; }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
 
     // ── Seguimientos (ver FriendsRepository) ─────────────────────
@@ -75,10 +79,12 @@ service cloud.firestore {
                && (!('email' in changed()) || !('email' in request.resource.data));
       }
 
-      allow read: if signedIn();
-      // Al registrarse cada uno crea SU documento como Barman o Comensal (nunca Admin).
+      // Perfil público: también lo ve el invitado sin sesión (#123), como en Comunidad.
+      allow read: if true;
+      // Al registrarse cada uno crea SU documento, siempre como Comensal (#125).
+      // Barman lo da un Admin tras revisar una solicitud (barmanRequests).
       allow create: if signedIn() && request.auth.uid == uid
-                    && request.resource.data.role in ['barman', 'cliente']
+                    && request.resource.data.role == 'cliente'
                     && request.resource.data.banned == false
                     && !('tag' in request.resource.data)
                     && !('email' in request.resource.data);
@@ -102,13 +108,32 @@ service cloud.firestore {
         allow read, write: if signedIn() && request.auth.uid == uid;
       }
 
+      // Favoritos de la Vista Cliente (#123, ver FavoritesRepository): solo su dueño los escribe.
+      // Los ven quienes pueden ver su perfil completo (#119): cuenta pública, le sigues, o eres Admin.
+      match /favorites/{favId} {
+        allow read: if signedIn()
+                    && (request.auth.uid == uid || !isPrivate(uid) || follows(request.auth.uid, uid) || isAdmin());
+        allow create, update: if active() && request.auth.uid == uid
+                              && request.resource.data.keys().hasOnly(['authorId', 'recipeId', 'recipe', 'savedAt'])
+                              && request.resource.data.authorId is string
+                              && request.resource.data.recipeId is string
+                              && request.resource.data.recipe is map
+                              && request.resource.data.recipe.name is string
+                              && request.resource.data.recipe.name.size() <= 100
+                              && request.resource.data.recipe.get('ingredients', []).size() <= 40
+                              && request.resource.data.recipe.get('steps', []).size() <= 40;
+        allow delete: if signedIn() && request.auth.uid == uid;
+      }
+
       // Recetas compartidas (ver RecipeShareRepository). Las privadas no se suben.
       match /recipes/{recipeId} {
-        allow read: if signedIn()
-                    && (request.auth.uid == uid
-                        || resource.data.visibility == 'public'
-                        || (resource.data.visibility == 'followers' && follows(request.auth.uid, uid)));
-        allow create, update: if active() && request.auth.uid == uid
+        // Las públicas las ve también el invitado sin sesión (#123).
+        allow read: if resource.data.visibility == 'public'
+                    || (signedIn()
+                        && (request.auth.uid == uid
+                            || (resource.data.visibility == 'followers' && follows(request.auth.uid, uid))));
+        // Solo Barman y Admin suben recetas (#123); un comensal no tiene "Mis recetas".
+        allow create, update: if canHaveRecipes() && request.auth.uid == uid
                               && request.resource.data.authorId == uid
                               && request.resource.data.visibility in ['followers', 'public']
                               && request.resource.data.name is string
@@ -119,13 +144,97 @@ service cloud.firestore {
         // Su autor, o un Admin para moderar.
         allow delete: if signedIn() && (request.auth.uid == uid || isAdmin());
       }
+
+      // Valoraciones de Comunidad (#120, ver RecipeRatingRepository).
+      // recipeRatings/{recipeId} = { sum, count, lastRemoved }: la media, que lee cualquiera con cuenta.
+      // .../votes/{uid}: una valoración por persona; solo la leen el autor de la receta, quien la
+      // escribió y el Admin. Valoración y media se escriben juntas y aquí se comprueba que cuadren.
+      match /recipeRatings/{recipeId} {
+        function votePath(v) {
+          return /databases/$(database)/documents/users/$(uid)/recipeRatings/$(recipeId)/votes/$(v);
+        }
+        function before() { return resource == null ? {'sum': 0, 'count': 0} : resource.data; }
+        function statsOk() {
+          let a = request.resource.data;
+          let b = before();
+          return a.keys().hasOnly(['sum', 'count', 'lastRemoved'])
+                 && a.sum is int && a.count is int && a.sum >= 0 && a.count >= 0
+                 && a.lastRemoved is string
+                 && (
+                   // Valoro yo por primera vez.
+                   (a.count == b.count + 1
+                    && !exists(votePath(request.auth.uid))
+                    && existsAfter(votePath(request.auth.uid))
+                    && a.sum == b.sum + getAfter(votePath(request.auth.uid)).data.stars)
+                   // Cambio mi valoración (#62): mismas valoraciones, la suma cambia en la diferencia.
+                   || (a.count == b.count
+                       && exists(votePath(request.auth.uid))
+                       && existsAfter(votePath(request.auth.uid))
+                       && a.sum == b.sum - get(votePath(request.auth.uid)).data.stars
+                                        + getAfter(votePath(request.auth.uid)).data.stars)
+                   // El autor de la receta (o un Admin) borra la valoración de lastRemoved.
+                   || ((request.auth.uid == uid || isAdmin())
+                       && a.count == b.count - 1
+                       && exists(votePath(a.lastRemoved))
+                       && !existsAfter(votePath(a.lastRemoved))
+                       && a.sum == b.sum - get(votePath(a.lastRemoved)).data.stars)
+                 );
+        }
+
+        // La media se ve también sin sesión (#123).
+        allow read: if true;
+        allow create, update: if signedIn() && statsOk();
+        allow delete: if false;
+
+        match /votes/{voterId} {
+          function statsPath() {
+            return /databases/$(database)/documents/users/$(uid)/recipeRatings/$(recipeId);
+          }
+          function recipePath() {
+            return /databases/$(database)/documents/users/$(uid)/recipes/$(recipeId);
+          }
+          function canSeeRecipe() {
+            return exists(recipePath())
+                   && (get(recipePath()).data.visibility == 'public'
+                       || (get(recipePath()).data.visibility == 'followers' && follows(request.auth.uid, uid)));
+          }
+          function countBefore() { return exists(statsPath()) ? get(statsPath()).data.count : 0; }
+
+          allow get: if signedIn() && (request.auth.uid == voterId || request.auth.uid == uid || isAdmin());
+          allow list: if signedIn() && (request.auth.uid == uid || isAdmin());
+          // Una sola vez (el id es mi uid), no en mis recetas y con la media al día.
+          allow create: if active() && request.auth.uid == voterId && voterId != uid
+                        && request.resource.data.keys().hasOnly(['voterName', 'stars', 'comment', 'createdAt'])
+                        && request.resource.data.stars is int
+                        && request.resource.data.stars >= 1 && request.resource.data.stars <= 6
+                        && request.resource.data.comment is string && request.resource.data.comment.size() <= 500
+                        && request.resource.data.voterName is string && request.resource.data.voterName.size() <= 100
+                        && canSeeRecipe()
+                        && getAfter(statsPath()).data.count == countBefore() + 1;
+          // Quien la escribió la puede cambiar (#62): estrellas, comentario y nombre; la fecha original
+          // se conserva, editedAt es la hora del servidor y la media cambia en la misma escritura.
+          allow update: if active() && request.auth.uid == voterId
+                        && request.resource.data.keys().hasOnly(['voterName', 'stars', 'comment', 'createdAt', 'editedAt'])
+                        && request.resource.data.createdAt == resource.data.createdAt
+                        && request.resource.data.editedAt == request.time
+                        && request.resource.data.stars is int
+                        && request.resource.data.stars >= 1 && request.resource.data.stars <= 6
+                        && request.resource.data.comment is string && request.resource.data.comment.size() <= 500
+                        && request.resource.data.voterName is string && request.resource.data.voterName.size() <= 100
+                        && getAfter(statsPath()).data.count == countBefore()
+                        && getAfter(statsPath()).data.sum
+                           == get(statsPath()).data.sum - resource.data.stars + request.resource.data.stars;
+          allow delete: if signedIn() && (request.auth.uid == uid || isAdmin())
+                        && getAfter(statsPath()).data.get('lastRemoved', '') == voterId;
+        }
+      }
     }
 
     // ── @tags (identificador único de cada usuario) ────────────
     // tags/{tag} = { uid }. El id del documento es el tag, así que no puede haber dos iguales.
     // Comunidad: consulta de grupo con todas las recetas públicas.
     match /{path=**}/recipes/{recipeId} {
-      allow read: if signedIn() && resource.data.visibility == 'public';
+      allow read: if resource.data.visibility == 'public';
     }
 
     // ── Emails (fuera del perfil público) ──────────────────────────
@@ -148,8 +257,16 @@ service cloud.firestore {
 
     // ── Amistades ──────────────────────────────────────────────
     match /follows/{followId} {
-      allow read: if signedIn()
-                  && request.auth.uid in [resource.data.followerId, resource.data.followedId];
+      // Escrito con "==" y "||" para que Firestore pueda comprobar las consultas de la app
+      // (where followerId == yo / where followedId == yo); con "in [ ... ]" las puede rechazar.
+      allow list: if signedIn()
+                  && (resource.data.followerId == request.auth.uid
+                      || resource.data.followedId == request.auth.uid);
+      // Leer uno suelto: también si aún no existe (la app lo mira antes de seguir para no repetirlo).
+      allow get: if signedIn()
+                 && (resource == null
+                     || resource.data.followerId == request.auth.uid
+                     || resource.data.followedId == request.auth.uid);
       // Solo sigo yo; a una cuenta privada se le envía solicitud ("pending"), salvo amistad antigua aceptada.
       allow create: if active()
                     && request.resource.data.followerId == request.auth.uid
@@ -196,12 +313,23 @@ service cloud.firestore {
       match /messages/{messageId} {
         function inRoom() { return request.auth.uid in room().participants; }
         function notBlocked() { return room().get('blockedBy', []).size() == 0; }
+        // Receta enviada como tarjeta (#113): copia con nombre y listas acotadas.
+        function validRecipe() {
+          let d = request.resource.data;
+          return d.type != 'recipe'
+            || (d.recipe is map
+                && d.recipe.name is string && d.recipe.name.size() > 0 && d.recipe.name.size() <= 100
+                && d.recipe.authorId is string
+                && d.recipe.ingredients is list && d.recipe.ingredients.size() <= 40
+                && d.recipe.steps is list && d.recipe.steps.size() <= 40);
+        }
 
         allow read: if signedIn() && inRoom();
         allow create: if active() && inRoom() && notBlocked()
                       && request.resource.data.senderId == request.auth.uid
-                      && request.resource.data.type in ['text', 'image', 'audio', 'gif', 'sticker']
-                      && request.resource.data.text.size() <= 2000;
+                      && request.resource.data.type in ['text', 'image', 'audio', 'gif', 'sticker', 'recipe']
+                      && request.resource.data.text.size() <= 2000
+                      && validRecipe();
         // Reacciones: cada uno solo puede tocar la suya.
         allow update: if active() && inRoom()
                       && changed().hasOnly(['reactions'])
@@ -212,7 +340,10 @@ service cloud.firestore {
 
     // ── Fotos y notas de voz ───────────────────────────────────
     match /media/{mediaId} {
-      allow read: if signedIn();
+      // Los archivos privados (foto del título de barman, #125) solo los ven su dueño y los Admins.
+      // Fotos públicas: también sin sesión (invitado, #123).
+      allow read: if resource.data.get('private', false) != true
+                  || (signedIn() && (resource.data.ownerId == request.auth.uid || isAdmin()));
       allow create: if active() && request.resource.data.ownerId == request.auth.uid
                     && request.resource.data.data.size() <= 1000000;
       allow delete: if signedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
@@ -220,16 +351,39 @@ service cloud.firestore {
     }
 
     // ── Denuncias ──────────────────────────────────────────────
-    // Se denuncia desde un chat: quien denuncia y el denunciado deben ser los dos participantes.
+    // Persona o mensaje desde un chat (los dos tienen que ser sus participantes), o perfil, publicación,
+    // comentario o receta (#116): lo denunciado tiene que existir y ser de reportedId.
     // Solo el Admin las lee y las cierra (pestaña "Denuncias" de su panel).
     match /reports/{reportId} {
+      function doc(path) { return get(path).data; }
       function chatOf(roomId) { return get(/databases/$(database)/documents/chats/$(roomId)).data; }
+      function fromChat(d) {
+        return d.roomId is string && d.roomId != ''
+               && exists(/databases/$(database)/documents/chats/$(d.roomId))
+               && request.auth.uid in chatOf(d.roomId).participants
+               && d.reportedId in chatOf(d.roomId).participants;
+      }
+      function targetOk(d) {
+        let t = d.get('targetType', 'message');
+        let id = d.get('targetId', '');
+        // "-" para no montar una ruta con un tramo vacío.
+        let pid = id == '' ? '-' : id;
+        let post = d.get('postId', '') == '' ? '-' : d.get('postId', '');
+        let postPath = /databases/$(database)/documents/posts/$(pid);
+        let commentPath = /databases/$(database)/documents/posts/$(post)/comments/$(pid);
+        let recipePath = /databases/$(database)/documents/users/$(d.reportedId)/recipes/$(pid);
+        return (t in ['message', 'user'] && fromChat(d))
+               || (t == 'user' && d.get('roomId', '') == '' && id == d.reportedId
+                   && exists(/databases/$(database)/documents/users/$(d.reportedId)))
+               || (t == 'post' && id != '' && exists(postPath) && doc(postPath).authorId == d.reportedId)
+               || (t == 'comment' && id != '' && exists(commentPath) && doc(commentPath).authorId == d.reportedId)
+               || (t == 'recipe' && id != '' && exists(recipePath));
+      }
 
       allow create: if active()
                     && request.resource.data.reporterId == request.auth.uid
                     && request.resource.data.reportedId != request.auth.uid
-                    && request.auth.uid in chatOf(request.resource.data.roomId).participants
-                    && request.resource.data.reportedId in chatOf(request.resource.data.roomId).participants
+                    && targetOk(request.resource.data)
                     && request.resource.data.reason in ['spam', 'harassment', 'inappropriate', 'impersonation', 'other']
                     && request.resource.data.status == 'open'
                     && request.resource.data.details.size() <= 500
@@ -242,9 +396,63 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // ── Solicitudes para ser Barman (#125, ver BarmanRequestRepository) ──
+    // Una por persona (el id es su uid). Solo la leen su dueño y los Admins: el contacto, el título
+    // y la foto del título son privados. Solo un Admin la acepta o la rechaza.
+    match /barmanRequests/{uid} {
+      function mediaPath(p) { return /databases/$(database)/documents/media/$(p); }
+      // Foto del título: un archivo privado mío de media/.
+      function ownPrivatePhoto(p) {
+        return p is string && p.size() > 0 && p.size() <= 64
+               && exists(mediaPath(p))
+               && get(mediaPath(p)).data.ownerId == uid
+               && get(mediaPath(p)).data.get('private', false) == true;
+      }
+      function text(v, max) { return v is string && v.size() <= max; }
+      // Datos de una solicitud nueva: local o "no trabajo en un local" (entonces título y foto),
+      // y siempre un contacto. Debe coincidir con BarmanRequestRules en model/BarmanRequest.kt.
+      function requestOk() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['name', 'local', 'localAddress', 'noLocal', 'contact', 'title', 'titlePhotoId',
+                                 'links', 'status', 'reason', 'createdAt', 'reviewedAt', 'reviewedBy'])
+               && d.status == 'pending'
+               && d.reason == '' && d.reviewedBy == '' && d.reviewedAt == null
+               && d.createdAt == request.time
+               && text(d.name, 100)
+               && text(d.local, 200) && text(d.localAddress, 200)
+               && text(d.contact, 200) && d.contact.trim().size() > 0
+               && text(d.title, 200) && text(d.links, 300)
+               && d.noLocal is bool
+               && (d.noLocal
+                   ? (d.title.trim().size() > 0 && ownPrivatePhoto(d.titlePhotoId))
+                   : (d.local.trim().size() > 0 && d.titlePhotoId == ''));
+      }
+      function mineAsClient() { return active() && request.auth.uid == uid && me().role == 'cliente'; }
+
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if mineAsClient() && requestOk();
+      // Volver a pedirlo: si se rechazó, solo pasados 180 días desde la revisión (también si un Admin
+      // le quitó el rol de Barman después de aceptarla).
+      allow update: if (mineAsClient() && requestOk()
+                        && (resource.data.status == 'accepted'
+                            || (resource.data.status == 'rejected'
+                                && request.time > resource.data.reviewedAt + duration.value(180, 'd'))))
+                    // Un Admin la acepta o la rechaza (con motivo opcional) y se borra la foto.
+                    || (isAdmin() && request.auth.uid != uid
+                        && resource.data.status == 'pending'
+                        && changed().hasOnly(['status', 'reason', 'reviewedAt', 'reviewedBy', 'titlePhotoId'])
+                        && request.resource.data.status in ['accepted', 'rejected']
+                        && text(request.resource.data.reason, 500)
+                        && request.resource.data.reviewedAt == request.time
+                        && request.resource.data.reviewedBy == request.auth.uid
+                        && request.resource.data.titlePhotoId == '');
+      allow delete: if false;
+    }
+
     // ── Comunidad (red social) ─────────────────────────────────
     match /posts/{postId} {
-      allow read: if signedIn();
+      // Comunidad se puede mirar sin sesión (invitado, #123).
+      allow read: if true;
       allow create: if canPublish() && request.resource.data.authorId == request.auth.uid
                     && request.resource.data.likes.size() == 0
                     && request.resource.data.commentCount == 0;
@@ -257,7 +465,7 @@ service cloud.firestore {
       allow delete: if signedIn() && (resource.data.authorId == request.auth.uid || isAdmin());
 
       match /comments/{commentId} {
-        allow read: if signedIn();
+        allow read: if true;
         allow create: if active() && request.resource.data.authorId == request.auth.uid
                       && request.resource.data.text.size() > 0
                       && request.resource.data.text.size() <= 1000;

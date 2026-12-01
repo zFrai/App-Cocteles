@@ -1,5 +1,7 @@
 package com.barcraft.app.ui.lock
 
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import com.barcraft.app.R
 import com.barcraft.app.ui.components.FitText
@@ -54,7 +56,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.biometric.BiometricPrompt
 import com.barcraft.app.data.local.LockStore
@@ -132,8 +133,9 @@ private fun PinSetupScreen(message: String?, onCreate: (String, Boolean) -> Unit
             ListItem(
                 headlineContent = { Text(stringResource(R.string.lock_use_fingerprint_option)) },
                 leadingContent = { Icon(Icons.Outlined.Fingerprint, null) },
-                trailingContent = { Switch(checked = useBiometric, onCheckedChange = { useBiometric = it }) },
-                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background)
+                trailingContent = { Switch(checked = useBiometric, onCheckedChange = null) },
+                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
+                modifier = Modifier.toggleable(useBiometric, role = Role.Switch) { useBiometric = it }
             )
         }
         val errorPinLength = stringResource(R.string.lock_error_pin_length, LockStore.PIN_LENGTH.first, LockStore.PIN_LENGTH.last)
@@ -311,7 +313,7 @@ private fun PinPad(onDigit: (String) -> Unit, onDelete: () -> Unit) {
                             Icon(Icons.AutoMirrored.Outlined.Backspace, stringResource(R.string.lock_delete_digit))
                         }
                         else -> FilledTonalIconButton(onClick = { onDigit(key) }, modifier = Modifier.size(68.dp)) {
-                            Text(key, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+                            Text(key, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }

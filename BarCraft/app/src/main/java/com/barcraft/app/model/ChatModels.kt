@@ -20,7 +20,9 @@ data class ChatRoom(
 }
 
 enum class MessageType(val id: String) {
-    TEXT("text"), IMAGE("image"), AUDIO("audio"), GIF("gif"), STICKER("sticker");
+    TEXT("text"), IMAGE("image"), AUDIO("audio"), GIF("gif"), STICKER("sticker"),
+    /** Tarjeta de receta (#113): el mensaje lleva una copia completa en [ChatMessage.recipe]. */
+    RECIPE("recipe");
 
     companion object {
         fun from(id: String?): MessageType = entries.firstOrNull { it.id == id } ?: TEXT
@@ -41,6 +43,11 @@ data class ChatMessage(
     val durationMs: Long = 0L,
     /** uid -> emoji. Cada persona puede dejar una reacción por mensaje. */
     val reactions: Map<String, String> = emptyMap(),
+    /**
+     * Copia de la receta enviada (solo en mensajes RECIPE). Es una copia: se ve aunque la receta
+     * original sea Privada, cambie o se borre.
+     */
+    val recipe: SharedRecipe? = null,
     val createdAt: Long
 ) {
     val preview: String
@@ -50,6 +57,7 @@ data class ChatMessage(
             MessageType.AUDIO -> Txt.get(R.string.message_preview_audio)
             MessageType.GIF -> Txt.get(R.string.message_preview_gif)
             MessageType.STICKER -> Txt.get(R.string.message_preview_sticker)
+            MessageType.RECIPE -> Txt.get(R.string.message_preview_recipe, recipe?.name.orEmpty())
         }
 }
 

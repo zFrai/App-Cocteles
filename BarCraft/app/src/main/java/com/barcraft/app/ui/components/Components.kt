@@ -20,8 +20,11 @@ import androidx.compose.material.icons.filled.LocalBar
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +38,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -43,6 +47,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.SubcomposeAsyncImage
+import coil.compose.SubcomposeAsyncImageContent
+import coil.request.ImageRequest
+import android.os.Build
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalContext
+import com.barcraft.app.utils.ImageUrlResolver
+import com.barcraft.app.utils.ImageUtils
 import com.barcraft.app.utils.appContainer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
@@ -50,6 +64,7 @@ import androidx.compose.runtime.LaunchedEffect
 import coil.compose.AsyncImage
 import com.barcraft.app.R
 import com.barcraft.app.model.Role
+import com.barcraft.app.data.remote.LoadProblem
 
 /** Mensaje centrado para listas vacías. */
 @Composable
@@ -222,16 +237,26 @@ fun DifficultyDots(level: Int, max: Int = 5) {
     }
 }
 
-/** Imagen de cóctel con marcador elegante si no hay foto o falla la carga. */
+/** Lado máximo (px) al que se cargan las fotos en listas y miniaturas. El archivo guardado no cambia. */
+const val LIST_IMAGE_SIZE_PX = 720
+
+/**
+ * Imagen de cóctel con marcador elegante si no hay foto o falla la carga.
+ *
+ * La foto se ve siempre entera (`Fit`); el hueco que sobra se rellena con la misma foto desenfocada
+ * (Android 12+) sobre el degradado del tema. En listas se carga a [LIST_IMAGE_SIZE_PX] px;
+ * con [fullQuality] (detalle del cóctel) se carga a su tamaño real.
+ */
 @Composable
-fun CocktailImage(model: String, contentDescription: String?, modifier: Modifier = Modifier) {
+fun CocktailImage(
+    model: String,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    fullQuality: Boolean = false
+) {
     val placeholder: @Composable () -> Unit = {
         Box(
-            Modifier.fillMaxSize().background(
-                Brush.linearGradient(
-                    listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer)
-                )
-            ),
+            Modifier.fillMaxSize().background(cocktailImageGradient()),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -243,15 +268,55 @@ fun CocktailImage(model: String, contentDescription: String?, modifier: Modifier
     }
     Box(modifier) {
         if (model.isBlank()) placeholder()
-        else SubcomposeAsyncImage(
-            model = model,
-            contentDescription = contentDescription,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-            loading = { placeholder() },
-            error = { placeholder() }
-        )
+        else {
+            val context = LocalContext.current
+            val request = remember(model, fullQuality) {
+                ImageRequest.Builder(context).data(model).apply {
+                    if (!fullQuality) size(LIST_IMAGE_SIZE_PX)
+                    // Algunas webs rechazan las peticiones sin un User-Agent propio.
+                    if (ImageUtils.isRemote(model)) addHeader("User-Agent", ImageUrlResolver.USER_AGENT)
+                }.build()
+            }
+            SubcomposeAsyncImage(
+                model = request,
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize(),
+                loading = { placeholder() },
+                error = { placeholder() },
+                success = {
+                    // Dentro de Box no se puede usar el scope de Coil sin nombrarlo (Kotlin 2: DslMarker).
+                    val image = this
+                    Box(Modifier.fillMaxSize().background(cocktailImageGradient())) {
+                        BlurredBackdrop(image.painter)
+                        image.SubcomposeAsyncImageContent(Modifier.fillMaxSize())
+                    }
+                }
+            )
+        }
     }
+}
+
+/** Degradado del tema que hay detrás de las fotos (y del marcador sin foto). */
+@Composable
+fun cocktailImageGradient(): Brush = Brush.linearGradient(
+    listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer)
+)
+
+/**
+ * La misma foto, recortada a todo el hueco y desenfocada, para rellenar lo que deja `Fit`.
+ * El desenfoque solo existe en Android 12+; en versiones anteriores se ve solo el degradado.
+ */
+@Composable
+fun BlurredBackdrop(painter: Painter) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    Image(
+        painter = painter,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        alpha = 0.55f,
+        modifier = Modifier.fillMaxSize().blur(24.dp)
+    )
 }
 
 /** Título de sección dentro de una pantalla. */
@@ -278,5 +343,43 @@ fun SectionCard(
         color = MaterialTheme.colorScheme.surfaceContainer
     ) {
         Box(Modifier.padding(contentPadding)) { content() }
+    }
+}
+
+/**
+ * Aviso cuando Firestore no deja cargar algo (en vez de un círculo cargando para siempre).
+ * Si falta un índice y el error trae el enlace, el botón abre la consola para crearlo.
+ */
+@Composable
+fun LoadProblemBanner(problem: LoadProblem, modifier: Modifier = Modifier) {
+    val uriHandler = LocalUriHandler.current
+    val (title, message) = when (problem.kind) {
+        LoadProblem.Kind.MISSING_INDEX ->
+            stringResource(R.string.load_problem_index_title) to stringResource(R.string.load_problem_index_message)
+        LoadProblem.Kind.PERMISSION_DENIED ->
+            stringResource(R.string.load_problem_rules_title) to stringResource(R.string.load_problem_rules_message)
+        LoadProblem.Kind.OTHER ->
+            stringResource(R.string.load_problem_other_title) to stringResource(R.string.load_problem_other_message)
+    }
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.ErrorOutline, null, tint = MaterialTheme.colorScheme.onErrorContainer)
+                Spacer(Modifier.width(8.dp))
+                Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+            val url = problem.indexUrl
+            if (url != null) {
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = { runCatching { uriHandler.openUri(url) } }) {
+                    FitText(stringResource(R.string.load_problem_create_index))
+                }
+            }
+        }
     }
 }

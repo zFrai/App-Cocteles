@@ -6,6 +6,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.barcraft.app.AppContainer
 import com.barcraft.app.R
+import com.barcraft.app.data.remote.LoadProblem
+import com.barcraft.app.data.remote.orOnProblem
 import com.barcraft.app.model.ChatMessage
 import com.barcraft.app.model.ChatRoom
 import com.barcraft.app.model.Follow
@@ -29,6 +31,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
@@ -83,14 +86,25 @@ class PeopleViewModel(private val container: AppContainer, private val me: UserP
     private val friends = container.friendsRepository
     private var migrationStarted = false
 
+    /** Si Firestore rechaza alguna lista (reglas sin publicar, sin conexión...), se avisa en pantalla. */
+    private val _problem = MutableStateFlow<LoadProblem?>(null)
+    val problem: StateFlow<LoadProblem?> = _problem.asStateFlow()
+    private fun report(p: LoadProblem) { if (_problem.value == null) _problem.value = p }
+
+    /**
+     * La lista sale en cuanto llegan los perfiles: seguidores, seguidos y ajustes se van
+     * rellenando según llegan, sin esperar a que estén todos (antes se esperaba a los cuatro).
+     */
     val state: StateFlow<PeopleState> =
         combine(
             container.userRepository.observeAll(),
-            friends.observeFollowing(me.uid),
-            friends.observeFollowers(me.uid),
-            friends.observeSettings(me.uid)
-        ) { users, following, followers, settings ->
-            if (!settings.followsMigrated) migrateOnce(users)
+            friends.observeFollowing(me.uid).orOnProblem(emptyList(), ::report).onStart { emit(emptyList()) },
+            friends.observeFollowers(me.uid).orOnProblem(emptyList(), ::report).onStart { emit(emptyList()) },
+            friends.observeSettings(me.uid).map<PrivateSettings, PrivateSettings?> { it }.onStart { emit(null) }
+        ) { users, following, followers, loadedSettings ->
+            // Solo con los ajustes reales: si no, la migración se lanzaría en cada arranque.
+            if (loadedSettings != null && !loadedSettings.followsMigrated) migrateOnce(users)
+            val settings = loadedSettings ?: PrivateSettings()
             val iFollow = following.associateBy { it.followedId }
             val followsMe = followers.associateBy { it.followerId }
             PeopleState(
@@ -120,6 +134,7 @@ class PeopleViewModel(private val container: AppContainer, private val me: UserP
 
     val rooms: StateFlow<List<ChatRoom>?> =
         container.chatRepository.observeRooms(me.uid).map<List<ChatRoom>, List<ChatRoom>?> { it }
+            .orOnProblem(emptyList(), ::report)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _messages = MutableSharedFlow<String>()
@@ -201,9 +216,14 @@ class ChatRoomViewModel(
 ) : ViewModel() {
 
     private val chat = container.chatRepository
+    private val friends = container.friendsRepository
 
     val room: StateFlow<ChatRoom?> =
         chat.observeRoom(roomId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Mis ajustes privados: silenciados, restringidos, bloqueados y apodos. */
+    val settings: StateFlow<PrivateSettings> =
+        friends.observeSettings(me.uid).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PrivateSettings())
 
     val messages: StateFlow<List<ChatMessage>?> =
         chat.observeMessages(roomId).map<List<ChatMessage>, List<ChatMessage>?> { it }
@@ -250,6 +270,17 @@ class ChatRoomViewModel(
         _uploading.value = false
     }
 
+    /** Guarda en "Mis recetas" la receta de un mensaje recibido (#114). */
+    fun saveRecipe(message: ChatMessage) {
+        val recipe = message.recipe ?: return
+        viewModelScope.launch {
+            _errors.emit(
+                runCatching { saveReceivedRecipe(container, me, recipe) }
+                    .getOrElse { Txt.get(R.string.msg_recipe_save_failed) }
+            )
+        }
+    }
+
     // ── Reacciones y borrado ─────────────────────────────────────────
     fun react(message: ChatMessage, emoji: String) {
         val current = message.reactions[me.uid]
@@ -273,6 +304,59 @@ class ChatRoomViewModel(
             container.reportRepository.report(me, otherId, r.otherName(me.uid), roomId, reason, details, message)
             _errors.emit(Txt.get(R.string.msg_report_sent))
         }
+
+    // ── Menú de la conversación: silenciar, restringir, bloquear y apodo ──
+    /** La otra persona de la conversación (uid y nombre real), o null si la sala aún no ha cargado. */
+    private fun other(): Pair<String, String>? {
+        val r = room.value ?: return null
+        val uid = r.otherId(me.uid)
+        return if (uid == me.uid) null else uid to r.otherName(me.uid)
+    }
+
+    private fun shownName(uid: String, name: String) = settings.value.displayName(uid, name)
+
+    fun setMuted(muted: Boolean) {
+        val (uid, name) = other() ?: return
+        launchSafely(_errors, Txt.get(R.string.msg_action_failed)) {
+            friends.setMuted(me.uid, uid, muted)
+            _errors.emit(Txt.get(if (muted) R.string.msg_chat_muted else R.string.msg_chat_unmuted, shownName(uid, name)))
+        }
+    }
+
+    fun setRestricted(restricted: Boolean) {
+        val (uid, name) = other() ?: return
+        launchSafely(_errors, Txt.get(R.string.msg_action_failed)) {
+            friends.setRestricted(me.uid, uid, restricted)
+            _errors.emit(
+                Txt.get(if (restricted) R.string.msg_chat_restricted else R.string.msg_chat_unrestricted, shownName(uid, name))
+            )
+        }
+    }
+
+    fun block() {
+        val (uid, name) = other() ?: return
+        launchSafely(_errors, Txt.get(R.string.msg_block_failed)) {
+            friends.block(me.uid, uid)
+            _errors.emit(Txt.get(R.string.msg_blocked, shownName(uid, name)))
+        }
+    }
+
+    fun unblock() {
+        val (uid, name) = other() ?: return
+        launchSafely(_errors, Txt.get(R.string.msg_unblock_failed)) {
+            friends.unblock(me.uid, uid)
+            _errors.emit(Txt.get(R.string.msg_unblocked, shownName(uid, name)))
+        }
+    }
+
+    /** Apodo privado: solo lo veo yo. Vacío = quitarlo. */
+    fun setNickname(nickname: String) {
+        val (uid, _) = other() ?: return
+        launchSafely(_errors, Txt.get(R.string.msg_nickname_failed)) {
+            friends.setNickname(me.uid, uid, nickname)
+            _errors.emit(Txt.get(if (nickname.isBlank()) R.string.msg_nickname_removed else R.string.msg_nickname_saved))
+        }
+    }
 
     fun saveToGallery(mediaId: String) = viewModelScope.launch {
         _errors.emit(if (container.mediaRepository.saveToGallery(mediaId)) Txt.get(R.string.msg_photo_saved) else Txt.get(R.string.msg_photo_save_failed))
@@ -338,7 +422,18 @@ class GiphyViewModel(private val giphy: GiphyRepository) : ViewModel() {
             _loading.value = true
             val result = giphy.search(kind, query)
             _results.value = result.getOrDefault(emptyList())
-            _error.value = result.exceptionOrNull()?.let { Txt.get(R.string.giphy_error) }
+            _error.value = result.exceptionOrNull()?.let { e ->
+                val problem = (e as? GiphyRepository.GiphyException)?.problem ?: GiphyRepository.Problem.OTHER
+                Txt.get(
+                    when (problem) {
+                        GiphyRepository.Problem.MISSING_KEY -> R.string.giphy_error_missing_key
+                        GiphyRepository.Problem.INVALID_KEY -> R.string.giphy_error_invalid_key
+                        GiphyRepository.Problem.RATE_LIMIT -> R.string.giphy_error_rate_limit
+                        GiphyRepository.Problem.NO_CONNECTION -> R.string.error_no_connection
+                        GiphyRepository.Problem.OTHER -> R.string.giphy_error
+                    }
+                )
+            }
             _loading.value = false
         }
     }

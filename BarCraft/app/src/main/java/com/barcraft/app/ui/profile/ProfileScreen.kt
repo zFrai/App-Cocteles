@@ -2,6 +2,12 @@
 
 package com.barcraft.app.ui.profile
 
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.barcraft.app.BuildConfig
@@ -52,6 +58,7 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material3.AlertDialog
@@ -82,6 +89,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.barcraft.app.notifications.openNotificationSettings
+import com.barcraft.app.utils.appContainer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -93,6 +103,7 @@ import com.barcraft.app.ui.lock.biometricAvailable
 import com.barcraft.app.ui.components.SectionCard
 import com.barcraft.app.ui.components.SectionTitle
 import com.barcraft.app.ui.components.UserAvatar
+import com.barcraft.app.ui.navigation.AppView
 import com.barcraft.app.ui.navigation.LocalAppSession
 import com.barcraft.app.ui.qr.MyQrDialog
 import com.barcraft.app.ui.theme.AppTheme
@@ -113,7 +124,17 @@ fun ProfileScreen(
     val vm = appViewModel { ProfileViewModel(it) }
     val theme by vm.theme.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val notifier = appContainer().notifier
+    var notificationsAllowed by remember { mutableStateOf(notifier.canNotify()) }
+    // Al volver de los ajustes de Android se comprueba otra vez.
+    LifecycleResumeEffect(Unit) {
+        notificationsAllowed = notifier.canNotify()
+        onPauseOrDispose { }
+    }
     val snackbar = remember { SnackbarHostState() }
+    val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.importJson(context, uri)
+    }
     var editing by remember { mutableStateOf(false) }
     var editingLinks by remember { mutableStateOf(false) }
     var showingQr by remember { mutableStateOf(false) }
@@ -123,7 +144,19 @@ fun ProfileScreen(
 
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
     val uploadingPhoto by vm.uploadingPhoto.collectAsStateWithLifecycle()
-    val photoPicker = rememberPhotoPicker { uri -> me?.let { vm.setPhoto(it, uri) } }
+    // La foto elegida pasa primero por la pantalla de recorte (círculo).
+    var cropSource by rememberSaveable { mutableStateOf<String?>(null) }
+    val photoPicker = rememberPhotoPicker { uri -> cropSource = uri.toString() }
+    cropSource?.let { source ->
+        AvatarCropScreen(
+            source = Uri.parse(source),
+            onCancel = { cropSource = null },
+            onConfirm = { crop ->
+                cropSource = null
+                me?.let { vm.setPhoto(it, Uri.parse(source), crop) }
+            }
+        )
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -220,6 +253,34 @@ fun ProfileScreen(
                 }
             }
 
+            // ── Soy barman (#125): solicitud que revisa un Admin ──────
+            if (me != null && !me.isAdmin) item {
+                BarmanRequestSection(me, snackbar) { r ->
+                    vm.updateLinks(me.uid, me.links.copy(placeName = r.local, placeAddress = r.localAddress))
+                }
+            }
+
+            // ── Vista Barman / Vista Cliente (#123) ───────────────────
+            if (session.canSwitchView) item {
+                val clientView = session.view == AppView.CLIENTE
+                SectionCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.profile_client_view)) },
+                        supportingContent = {
+                            Text(
+                                if (clientView) stringResource(R.string.profile_client_view_on)
+                                else stringResource(R.string.profile_client_view_off)
+                            )
+                        },
+                        leadingContent = { Icon(Icons.Outlined.SwapHoriz, null) },
+                        trailingContent = { Switch(checked = clientView, onCheckedChange = null) },
+                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                        // Toda la fila es el interruptor: TalkBack lo lee como uno solo (#112).
+                        modifier = Modifier.toggleable(clientView, role = Role.Switch, onValueChange = vm::setClientView)
+                    )
+                }
+            }
+
             // ── Mis publicaciones y Guardados ─────────────────────────
             if (me != null) item {
                 val savedVm = appViewModel(key = "saved_${me.uid}") { SavedPostsViewModel(it, me) }
@@ -267,9 +328,16 @@ fun ProfileScreen(
                                     )
                                 },
                                 leadingContent = { Icon(if (me.privateAccount) Icons.Outlined.Lock else Icons.Outlined.Public, null) },
-                                trailingContent = {
-                                    Switch(checked = me.privateAccount, onCheckedChange = { vm.setPrivateAccount(me.uid, it) })
-                                },
+                                trailingContent = { Switch(checked = me.privateAccount, onCheckedChange = null) },
+                                colors = itemColors,
+                                modifier = Modifier.toggleable(me.privateAccount, role = Role.Switch) { vm.setPrivateAccount(me.uid, it) }
+                            )
+                            // Sin permiso de Android no llega ningún aviso: se ofrece activarlo (#115).
+                            if (!notificationsAllowed) ListItem(
+                                headlineContent = { Text(stringResource(R.string.profile_notify_blocked)) },
+                                supportingContent = { Text(stringResource(R.string.profile_notify_blocked_hint)) },
+                                leadingContent = { Icon(Icons.Outlined.NotificationsOff, null) },
+                                modifier = Modifier.clickable { openNotificationSettings(context) },
                                 colors = itemColors
                             )
                             NotificationSwitch(stringResource(R.string.profile_notify_comments), prefs.comments, itemColors) {
@@ -306,9 +374,8 @@ fun ProfileScreen(
             }
 
             // ── Tema ──────────────────────────────────────────────────
-            item {
-                ThemePicker(current = theme, onApply = vm::setTheme)
-            }
+            // Todos los usuarios eligen su tema, también los comensales.
+            item { ThemePicker(current = theme, onApply = vm::setTheme) }
 
             // ── Seguridad y almacenamiento ────────────────────────────
             if (me != null) item {
@@ -326,12 +393,12 @@ fun ProfileScreen(
                                 },
                                 leadingContent = { Icon(Icons.Outlined.Fingerprint, null) },
                                 trailingContent = {
-                                    Switch(
-                                        checked = bio && hasBiometric, enabled = hasBiometric,
-                                        onCheckedChange = { vm.setBiometric(me.uid, it); bio = it }
-                                    )
+                                    Switch(checked = bio && hasBiometric, enabled = hasBiometric, onCheckedChange = null)
                                 },
-                                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                                modifier = Modifier.toggleable(bio && hasBiometric, enabled = hasBiometric, role = Role.Switch) {
+                                    vm.setBiometric(me.uid, it); bio = it
+                                }
                             )
                             ListItem(
                                 headlineContent = { Text(stringResource(R.string.profile_change_pin)) },
@@ -375,6 +442,16 @@ fun ProfileScreen(
                                     }
                                     context.startActivity(Intent.createChooser(send, context.getString(R.string.profile_export_chooser)))
                                 }
+                            }
+                        )
+                        // Importar una copia (#75): solo en la Vista Barman, que es la que tiene recetas.
+                        if (session.canCreateRecipes) ListItem(
+                            headlineContent = { Text(stringResource(R.string.profile_import)) },
+                            supportingContent = { Text(stringResource(R.string.profile_import_desc)) },
+                            leadingContent = { Icon(Icons.Outlined.FileUpload, null) },
+                            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                            modifier = Modifier.clickable {
+                                runCatching { importPicker.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
                             }
                         )
                         if (!session.firebaseEnabled) ListItem(
@@ -459,8 +536,9 @@ private fun NotificationSwitch(
     ListItem(
         headlineContent = { Text(title) },
         leadingContent = { Icon(if (checked) Icons.Outlined.Notifications else Icons.Outlined.NotificationsOff, null) },
-        trailingContent = { Switch(checked = checked, onCheckedChange = onChange) },
-        colors = colors
+        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+        colors = colors,
+        modifier = Modifier.toggleable(checked, role = Role.Switch, onValueChange = onChange)
     )
 }
 

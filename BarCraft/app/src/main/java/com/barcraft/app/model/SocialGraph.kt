@@ -41,12 +41,32 @@ data class PrivateSettings(
     val blocked: List<String> = emptyList(),
     /** true cuando las amistades antiguas ya se han convertido en seguimientos. */
     val followsMigrated: Boolean = false,
-    val notifications: NotificationPrefs = NotificationPrefs()
-)
+    val notifications: NotificationPrefs = NotificationPrefs(),
+    /** Personas silenciadas: sus mensajes no avisan. */
+    val muted: List<String> = emptyList(),
+    /**
+     * Personas restringidas: sus mensajes no avisan y su conversación pasa a "Restringidos", al
+     * final de la lista de chats. La otra persona no se entera.
+     */
+    val restricted: List<String> = emptyList(),
+    /** Apodos que yo pongo a otras personas (uid -> apodo). Solo los veo yo. */
+    val nicknames: Map<String, String> = emptyMap()
+) {
+    /** Sus mensajes no deben avisar (silenciada o restringida). */
+    fun isSilenced(uid: String): Boolean = uid in muted || uid in restricted
+
+    /** El apodo que le he puesto, o [name] si no tiene. */
+    fun displayName(uid: String, name: String): String = nicknames[uid]?.takeIf { it.isNotBlank() } ?: name
+
+    companion object {
+        const val NICKNAME_MAX = 30
+    }
+}
 
 /**
- * Qué avisos quiere recibir cada uno. Se guardan ya en `users/{uid}/private/settings`; los avisos
- * push reales necesitan Cloud Functions (plan Blaze de Firebase) y llegarán más adelante.
+ * Qué avisos quiere recibir cada uno. Se guardan en `users/{uid}/private/settings` y los usa
+ * NotificationWatcher (#115), que avisa mientras la app está viva. Los avisos con la app cerrada
+ * necesitarían Cloud Functions (plan Blaze de Firebase).
  */
 data class NotificationPrefs(
     val comments: Boolean = true,

@@ -2,11 +2,14 @@ package com.barcraft.app.repository
 
 import com.barcraft.app.data.remote.Collections
 import com.barcraft.app.data.remote.snapshotFlow
+import com.barcraft.app.data.remote.snapshotFlowOrFail
 import com.barcraft.app.data.remote.toChatMessage
 import com.barcraft.app.data.remote.toChatRoom
+import com.barcraft.app.data.remote.toFirestoreMap
 import com.barcraft.app.model.ChatMessage
 import com.barcraft.app.model.ChatRoom
 import com.barcraft.app.model.MessageType
+import com.barcraft.app.model.SharedRecipe
 import com.barcraft.app.model.UserProfile
 import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FieldValue
@@ -23,7 +26,9 @@ data class OutgoingMessage(
     val text: String = "",
     val mediaId: String = "",
     val gifUrl: String = "",
-    val durationMs: Long = 0L
+    val durationMs: Long = 0L,
+    /** Receta enviada como tarjeta (tipo RECIPE, #113). */
+    val recipe: SharedRecipe? = null
 )
 
 /** Chat privado en tiempo real entre usuarios (Cloud Firestore). */
@@ -35,7 +40,7 @@ class ChatRepository(private val db: FirebaseFirestore) {
     fun roomIdFor(uidA: String, uidB: String): String = listOf(uidA, uidB).sorted().joinToString("_")
 
     fun observeRooms(myUid: String): Flow<List<ChatRoom>> =
-        chats.whereArrayContains("participants", myUid).snapshotFlow().map { snap ->
+        chats.whereArrayContains("participants", myUid).snapshotFlowOrFail().map { snap ->
             snap.documents.map { it.toChatRoom() }.sortedByDescending { it.updatedAt }
         }
 
@@ -48,6 +53,11 @@ class ChatRepository(private val db: FirebaseFirestore) {
             .limitToLast(300)
             .snapshotFlow()
             .map { snap -> snap.documents.map { it.toChatMessage() } }
+
+    /** Un mensaje suelto (p. ej. la receta de un mensaje, #113). null si se ha borrado. */
+    fun observeMessage(roomId: String, messageId: String): Flow<ChatMessage?> =
+        chats.document(roomId).collection(Collections.MESSAGES).document(messageId).snapshotFlow()
+            .map { if (it.exists()) it.toChatMessage() else null }
 
     /** Crea (o reutiliza) la conversación con otro usuario y devuelve su id. */
     suspend fun openRoom(me: UserProfile, otherUid: String, otherName: String): String {
@@ -67,12 +77,16 @@ class ChatRepository(private val db: FirebaseFirestore) {
         val doc = room.collection(Collections.MESSAGES).document()
         val preview = ChatMessage(
             id = "", senderId = me.uid, senderName = me.name, type = message.type,
-            text = message.text, createdAt = 0
+            text = message.text, recipe = message.recipe, createdAt = 0
         ).preview
+        // La receta va copiada dentro del mensaje: se ve aunque la original sea Privada o se borre.
+        val recipeFields: Map<String, Any> = message.recipe?.let {
+            mapOf("recipe" to it.toFirestoreMap(), "recipeId" to it.id)
+        } ?: emptyMap()
         db.batch()
             .set(
                 doc,
-                mapOf(
+                recipeFields + mapOf(
                     "senderId" to me.uid,
                     "senderName" to me.name,
                     "type" to message.type.id,

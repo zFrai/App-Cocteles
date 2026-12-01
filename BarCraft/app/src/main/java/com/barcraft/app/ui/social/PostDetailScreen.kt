@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
@@ -33,8 +34,11 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import com.barcraft.app.notifications.NotificationRoute
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,23 +50,35 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barcraft.app.model.Comment
+import com.barcraft.app.model.ReportSubject
+import com.barcraft.app.model.ReportTarget
 import com.barcraft.app.ui.components.LoadingBox
+import com.barcraft.app.ui.components.rememberLoginPrompt
 import com.barcraft.app.ui.components.UserAvatar
 import com.barcraft.app.ui.navigation.LocalAppSession
 import com.barcraft.app.utils.DateUtils
 import com.barcraft.app.utils.appViewModel
 
 @Composable
-fun PostDetailScreen(postId: String, onBack: () -> Unit) {
+fun PostDetailScreen(postId: String, onBack: () -> Unit, onLogin: () -> Unit = {}) {
     val session = LocalAppSession.current
-    val me = session.profile ?: return
+    // Invitado (#123): lee la publicación y sus comentarios; para comentar o dar me gusta, inicia sesión.
+    val me = session.profile
+    val askLogin = rememberLoginPrompt(onLogin)
+    val likeAction = stringResource(R.string.login_action_like)
     val vm = appViewModel(key = "post_$postId") { PostDetailViewModel(it.socialRepository, postId) }
     val post by vm.post.collectAsStateWithLifecycle()
     val comments by vm.comments.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    val report = rememberContentReport(snackbar, onLogin)
     var text by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
+    // Mientras se ve la publicación no se avisa de sus comentarios (#115).
+    DisposableEffect(postId) {
+        NotificationRoute.openPostId = postId
+        onDispose { if (NotificationRoute.openPostId == postId) NotificationRoute.openPostId = null }
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -74,7 +90,11 @@ fun PostDetailScreen(postId: String, onBack: () -> Unit) {
             )
         },
         bottomBar = {
-            Surface(tonalElevation = 3.dp, modifier = Modifier.imePadding()) {
+            if (me == null) Surface(tonalElevation = 3.dp) {
+                TextButton(onClick = onLogin, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
+                    FitText(stringResource(R.string.login_to_comment))
+                }
+            } else Surface(tonalElevation = 3.dp, modifier = Modifier.imePadding()) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = text, onValueChange = { text = it },
@@ -99,13 +119,14 @@ fun PostDetailScreen(postId: String, onBack: () -> Unit) {
               Column {
                 PostCard(
                     post = p,
-                    myUid = me.uid,
+                    myUid = me?.uid.orEmpty(),
                     canModerate = session.isAdmin,
                     onOpen = null,
-                    onLike = { vm.toggleLike(me.uid) },
+                    onLike = { if (me == null) askLogin(likeAction) else vm.toggleLike(me.uid) },
                     onDelete = { vm.deletePost(onBack) },
                     onMessage = null,
-                    expandedText = true
+                    expandedText = true,
+                    onReport = { report(p.reportSubject()) }
                 )
                 Spacer(Modifier.padding(8.dp))
                 Text(stringResource(R.string.post_comments_count, comments.size), style = MaterialTheme.typography.titleSmall)
@@ -122,8 +143,16 @@ fun PostDetailScreen(postId: String, onBack: () -> Unit) {
             items(comments, key = { it.id }) { c ->
                 CommentRow(
                     comment = c,
-                    canDelete = c.authorId == me.uid || session.isAdmin,
-                    onDelete = { vm.deleteComment(c) }
+                    canDelete = (me != null && c.authorId == me.uid) || session.isAdmin,
+                    onDelete = { vm.deleteComment(c) },
+                    onReport = if (c.authorId != me?.uid) ({
+                        report(
+                            ReportSubject(
+                                ReportTarget.COMMENT, c.id, c.authorId, c.authorName,
+                                postId = postId, preview = c.text
+                            )
+                        )
+                    }) else null
                 )
             }
         }
@@ -131,7 +160,7 @@ fun PostDetailScreen(postId: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun CommentRow(comment: Comment, canDelete: Boolean, onDelete: () -> Unit) {
+private fun CommentRow(comment: Comment, canDelete: Boolean, onDelete: () -> Unit, onReport: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         UserAvatar(comment.authorName, size = 34.dp, uid = comment.authorId)
         Spacer(Modifier.width(10.dp))
@@ -149,6 +178,9 @@ private fun CommentRow(comment: Comment, canDelete: Boolean, onDelete: () -> Uni
         }
         if (canDelete) IconButton(onClick = onDelete) {
             Icon(Icons.Outlined.Delete, stringResource(R.string.post_delete_comment), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (onReport != null) IconButton(onClick = onReport) {
+            Icon(Icons.Outlined.Flag, stringResource(R.string.report_title_comment), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

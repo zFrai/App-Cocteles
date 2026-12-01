@@ -8,6 +8,7 @@ import com.barcraft.app.R
 import com.barcraft.app.model.NotificationPrefs
 import com.barcraft.app.model.ProfileLinks
 import com.barcraft.app.model.UserProfile
+import com.barcraft.app.repository.AvatarCrop
 import com.barcraft.app.ui.social.launchSafely
 import com.barcraft.app.ui.theme.AppTheme
 import com.barcraft.app.utils.Txt
@@ -27,6 +28,9 @@ class ProfileViewModel(private val container: AppContainer) : ViewModel() {
 
     fun setTheme(theme: AppTheme) = container.settings.setTheme(theme)
 
+    /** Barman o Admin: ver la app como Cliente (#123). */
+    fun setClientView(enabled: Boolean) = container.settings.setClientView(enabled)
+
     fun updateProfile(uid: String, name: String, bio: String) {
         if (name.trim().length < 2) {
             viewModelScope.launch { _messages.emit(Txt.get(R.string.msg_name_too_short)) }
@@ -42,15 +46,15 @@ class ProfileViewModel(private val container: AppContainer) : ViewModel() {
     private val _uploadingPhoto = MutableStateFlow(false)
     val uploadingPhoto: StateFlow<Boolean> = _uploadingPhoto
 
-    /** Sube la foto elegida, la pone en el perfil y borra la anterior. */
-    fun setPhoto(me: UserProfile, source: Uri) {
+    /** Sube la foto elegida (con el recorte [crop]), la pone en el perfil y borra la anterior. */
+    fun setPhoto(me: UserProfile, source: Uri, crop: AvatarCrop? = null) {
         if (_uploadingPhoto.value) return
         _uploadingPhoto.value = true
         viewModelScope.launch {
             val media = container.mediaRepository
             var newId: String? = null
             runCatching {
-                val id = media.uploadAvatar(me.uid, source).also { newId = it }
+                val id = media.uploadAvatar(me.uid, source, crop).also { newId = it }
                 container.userRepository.setPhoto(me.uid, id)
                 container.avatarCache.set(me.uid, id)
                 if (me.photoId.isNotBlank() && me.photoId != id) media.delete(me.photoId)
@@ -117,6 +121,31 @@ class ProfileViewModel(private val container: AppContainer) : ViewModel() {
     fun clearDownloads() {
         if (container.firebaseEnabled) container.mediaRepository.clearDownloads()
         viewModelScope.launch { _messages.emit(Txt.get(R.string.msg_downloads_cleared)) }
+    }
+
+    /** Importa recetas de un archivo JSON exportado por la app (#75). */
+    fun importJson(context: android.content.Context, uri: Uri) = viewModelScope.launch {
+        val message = runCatching {
+            val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    // Límite de 5 MB: una copia de 1000 recetas ocupa mucho menos.
+                    val bytes = input.readBytes()
+                    require(bytes.size <= 5 * 1024 * 1024) { "Archivo demasiado grande" }
+                    bytes.toString(Charsets.UTF_8)
+                } ?: error("No se pudo abrir")
+            }
+            container.cocktailRepository.importJson(text)
+        }.fold(
+            onSuccess = { r ->
+                when {
+                    r.imported == 0 && r.skipped > 0 -> Txt.get(R.string.msg_import_nothing_new, r.skipped)
+                    r.skipped > 0 -> Txt.get(R.string.msg_import_done_skipped, r.imported, r.skipped)
+                    else -> Txt.get(R.string.msg_import_done, r.imported)
+                }
+            },
+            onFailure = { Txt.get(R.string.msg_import_invalid) }
+        )
+        _messages.emit(message)
     }
 
     fun exportJson(onReady: (String) -> Unit) = viewModelScope.launch {

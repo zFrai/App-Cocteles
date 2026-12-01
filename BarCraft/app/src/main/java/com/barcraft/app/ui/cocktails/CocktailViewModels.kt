@@ -10,7 +10,11 @@ import com.barcraft.app.data.local.entity.CocktailWithDetails
 import com.barcraft.app.repository.CocktailDraft
 import com.barcraft.app.repository.CocktailRepository
 import com.barcraft.app.repository.IngredientDraft
+import com.barcraft.app.utils.ImageUrlResolver
 import com.barcraft.app.utils.ImageUtils
+import com.barcraft.app.utils.IncomingShare
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import com.barcraft.app.utils.Txt
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -68,10 +72,20 @@ class CocktailListViewModel(private val repo: CocktailRepository) : ViewModel() 
 
     fun toggleFavorite(c: CocktailEntity) = viewModelScope.launch { repo.setFavorite(c.id, !c.isFavorite) }
 
-    fun delete(c: CocktailEntity) = viewModelScope.launch {
+    /** Receta recién borrada: la lista enseña un Snackbar con "Deshacer". */
+    val recentlyDeleted: StateFlow<CocktailWithDetails?> = repo.recentlyDeleted
+
+    /** La foto se borra cuando ya no se puede deshacer ([finishDelete]). */
+    fun delete(c: CocktailEntity, onDeleted: () -> Unit = {}) = viewModelScope.launch {
         repo.delete(c)
-        ImageUtils.deleteLocal(c.imageUri)
+        onDeleted()
     }
+
+    fun undoDelete(onRestored: (CocktailWithDetails) -> Unit = {}) = viewModelScope.launch {
+        repo.undoDelete()?.let(onRestored)
+    }
+
+    fun finishDelete() = repo.finishDelete()
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -92,18 +106,9 @@ class CocktailDetailViewModel(
         cocktail.value?.cocktail?.let { repo.setFavorite(it.id, !it.isFavorite) }
     }
 
-    fun addRating(voter: String, stars: Int, comment: String) = viewModelScope.launch {
-        cocktail.value?.cocktail?.let { repo.addRating(it.id, voter, stars, comment) }
-    }
-
-    fun deleteRating(ratingId: Long) = viewModelScope.launch {
-        cocktail.value?.cocktail?.let { repo.deleteRating(it.id, ratingId) }
-    }
-
     fun delete(onDone: () -> Unit) = viewModelScope.launch {
         cocktail.value?.cocktail?.let {
-            repo.delete(it)
-            ImageUtils.deleteLocal(it.imageUri)
+            repo.delete(it) // la lista ofrece "Deshacer"; la foto se borra después
             if (it.visibility != "private") unshare?.invoke(it.id)
         }
         onDone()
@@ -113,6 +118,9 @@ class CocktailDetailViewModel(
 // ─────────────────────────────────────────────────────────────────────
 //  Editor
 // ─────────────────────────────────────────────────────────────────────
+
+/** Estado de la URL de imagen que se ha pegado en el editor. */
+enum class ImageUrlStatus { IDLE, SEARCHING, NOT_FOUND, INVALID }
 
 class CocktailEditorViewModel(
     private val repo: CocktailRepository,
@@ -127,10 +135,26 @@ class CocktailEditorViewModel(
     private val _loading = MutableStateFlow(cocktailId > 0)
     val loading: StateFlow<Boolean> = _loading.asStateFlow()
 
+    /** Cómo estaba el cóctel al abrir el editor, para saber si hay cambios sin guardar. */
+    private val original = MutableStateFlow(CocktailDraft())
+
+    /** ¿Hay cambios sin guardar? Al salir con cambios se pregunta "¿Descartar cambios?". */
+    val hasChanges: StateFlow<Boolean> = combine(_draft, original) { d, o -> d != o }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     private val _errors = MutableSharedFlow<String>()
     val errors: SharedFlow<String> = _errors
 
     val isEditing: Boolean get() = cocktailId > 0
+
+    /** Texto del campo "pega la URL de una imagen". */
+    private val _imageUrlInput = MutableStateFlow("")
+    val imageUrlInput: StateFlow<String> = _imageUrlInput.asStateFlow()
+
+    private val _imageUrlStatus = MutableStateFlow(ImageUrlStatus.IDLE)
+    val imageUrlStatus: StateFlow<ImageUrlStatus> = _imageUrlStatus.asStateFlow()
+
+    private var resolveJob: Job? = null
 
     init {
         if (cocktailId > 0) viewModelScope.launch {
@@ -152,8 +176,50 @@ class CocktailEditorViewModel(
                     ingredients = d.sortedIngredients.map { IngredientDraft(it.name, it.amount, it.type) },
                     steps = d.sortedSteps.map { it.instruction }
                 )
+                original.value = _draft.value
+                if (ImageUtils.isRemote(c.imageUri)) _imageUrlInput.value = c.imageUri
             }
             _loading.value = false
+        }
+    }
+
+    /** Recoge lo que otra app compartió con BarCraft (solo en un cóctel nuevo). */
+    fun takeIncomingShare(context: Context) {
+        if (isEditing) return
+        when (val item = IncomingShare.consume()) {
+            is IncomingShare.Item.Link -> setImageUrl(item.text, immediately = true)
+            is IncomingShare.Item.Photo -> pickImage(context, item.uri)
+            null -> Unit
+        }
+    }
+
+    /**
+     * Se escribe o pega una URL: se espera a que deje de escribir y se busca la imagen
+     * (la URL directa, la original de Google Imágenes o la vista previa de una página).
+     */
+    fun setImageUrl(text: String, immediately: Boolean = false) {
+        _imageUrlInput.value = text
+        resolveJob?.cancel()
+        resolveJob = viewModelScope.launch {
+            if (!immediately) delay(600)
+            if (text.isBlank()) {
+                // Campo vacío: se quita la imagen de URL (las fotos de la galería se quedan).
+                if (ImageUtils.isRemote(_draft.value.imageUri)) update { copy(imageUri = "") }
+                _imageUrlStatus.value = ImageUrlStatus.IDLE
+                return@launch
+            }
+            if (ImageUrlResolver.extractUrl(text) == null) {
+                _imageUrlStatus.value = ImageUrlStatus.INVALID
+                return@launch
+            }
+            _imageUrlStatus.value = ImageUrlStatus.SEARCHING
+            val image = ImageUrlResolver.resolve(text)
+            if (image == null) {
+                _imageUrlStatus.value = ImageUrlStatus.NOT_FOUND
+            } else {
+                update { copy(imageUri = image) }
+                _imageUrlStatus.value = ImageUrlStatus.IDLE
+            }
         }
     }
 
@@ -176,6 +242,13 @@ class CocktailEditorViewModel(
     fun pickImage(context: Context, uri: Uri) = viewModelScope.launch {
         val stored = ImageUtils.copyToAppStorage(context, uri)
         if (stored == null) _errors.emit(Txt.get(R.string.editor_error_copy_image)) else update { copy(imageUri = stored) }
+    }
+
+    /** Se sale sin guardar: se borra la foto copiada a la app si no es la que ya tenía el cóctel. */
+    fun discard() {
+        val image = _draft.value.imageUri
+        if (image != original.value.imageUri) ImageUtils.deleteLocal(image)
+        _draft.value = original.value
     }
 
     fun save(onSaved: (Long) -> Unit) = viewModelScope.launch {

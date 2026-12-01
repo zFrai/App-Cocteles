@@ -3,11 +3,13 @@ package com.barcraft.app.ui.admin
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.barcraft.app.R
+import com.barcraft.app.model.BarmanRequest
 import com.barcraft.app.model.Post
 import com.barcraft.app.model.Report
 import com.barcraft.app.model.ReportStatus
 import com.barcraft.app.model.Role
 import com.barcraft.app.model.UserProfile
+import com.barcraft.app.repository.BarmanRequestRepository
 import com.barcraft.app.repository.ReportRepository
 import com.barcraft.app.repository.SocialRepository
 import com.barcraft.app.repository.UserRepository
@@ -17,6 +19,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.combine
@@ -27,6 +30,7 @@ class AdminViewModel(
     private val users: UserRepository,
     private val social: SocialRepository,
     private val reports: ReportRepository,
+    private val barmanRequests: BarmanRequestRepository,
     private val adminUid: String
 ) : ViewModel() {
 
@@ -38,11 +42,17 @@ class AdminViewModel(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val posts: StateFlow<List<Post>> =
-        social.observeFeed(limit = 200).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        social.observeFeed(limit = 200).catch { emit(emptyList()) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Denuncias pendientes de revisar (null = cargando). */
     val openReports: StateFlow<List<Report>?> =
         reports.observeOpen().map<List<Report>, List<Report>?> { it }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Solicitudes de barman pendientes (#125). null = cargando. */
+    val pendingBarmanRequests: StateFlow<List<BarmanRequest>?> =
+        barmanRequests.observePending().map<List<BarmanRequest>, List<BarmanRequest>?> { it }
+            .catch { emit(emptyList()) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _messages = MutableSharedFlow<String>()
@@ -79,5 +89,19 @@ class AdminViewModel(
             users.setBanned(report.reportedId, true)
             reports.close(report.id, adminUid, ReportStatus.RESOLVED)
             _messages.emit(Txt.get(R.string.msg_admin_banned, report.reportedName))
+        }
+
+    /** Acepta la solicitud: la persona pasa a Barman y se borra la foto del título. */
+    fun acceptBarman(request: BarmanRequest) =
+        launchSafely(_messages, Txt.get(R.string.msg_admin_no_permission)) {
+            barmanRequests.accept(request, adminUid)
+            _messages.emit(Txt.get(R.string.msg_admin_barman_accepted, request.name))
+        }
+
+    /** Rechaza la solicitud con un motivo opcional, que la persona verá en su Perfil. */
+    fun rejectBarman(request: BarmanRequest, reason: String) =
+        launchSafely(_messages, Txt.get(R.string.msg_admin_no_permission)) {
+            barmanRequests.reject(request, adminUid, reason)
+            _messages.emit(Txt.get(R.string.msg_admin_barman_rejected, request.name))
         }
 }

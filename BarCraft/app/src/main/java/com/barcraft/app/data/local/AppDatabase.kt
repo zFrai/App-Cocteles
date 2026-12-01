@@ -11,10 +11,16 @@ import com.barcraft.app.data.local.entity.IngredientEntity
 import com.barcraft.app.data.local.entity.RatingEntity
 import com.barcraft.app.data.local.entity.StepEntity
 
-/** Base de datos local (Room): las recetas funcionan sin conexión. */
+/**
+ * Base de datos local (Room): las recetas funcionan sin conexión.
+ *
+ * Al cambiar una entidad hay que subir `version` y añadir su `Migration` en [ALL_MIGRATIONS]
+ * (y el test en `AppDatabaseMigrationTest`). No hay `fallbackToDestructiveMigration`: si falta
+ * una migración la app falla al abrir la base de datos en lugar de borrar las recetas sin avisar.
+ */
 @Database(
     entities = [CocktailEntity::class, IngredientEntity::class, StepEntity::class, RatingEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -31,14 +37,32 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Dueño provisional de las recetas que ya existían antes de la v3 (ver CocktailDao.claimLegacy). */
+        const val LEGACY_OWNER = "__legacy__"
+
+        /**
+         * v3: cada receta tiene dueño (ownerId) para que al cambiar de cuenta no se vean las del anterior.
+         * Las recetas que ya había se marcan como LEGACY_OWNER: no se borra nada y las recibe
+         * la primera cuenta que entra tras actualizar (o el invitado si la app no tiene Firebase).
+         */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE cocktails ADD COLUMN ownerId TEXT NOT NULL DEFAULT ''")
+                db.execSQL("UPDATE cocktails SET ownerId = '$LEGACY_OWNER'")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_cocktails_ownerId ON cocktails (ownerId)")
+            }
+        }
+
+        /** Todas las migraciones, en orden. Se usan al abrir la base de datos y en los tests. */
+        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+
         fun get(context: Context): AppDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
                     "barcraft.db"
-                ).addMigrations(MIGRATION_1_2)
-                    .fallbackToDestructiveMigration(dropAllTables = true)
+                ).addMigrations(*ALL_MIGRATIONS)
                     .build()
                     .also { instance = it }
             }
