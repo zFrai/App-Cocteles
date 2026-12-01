@@ -20,7 +20,9 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.random.Random
 
 /**
  * Nombre que "destella" al entrar en un perfil: el neón se enciende con un par de parpadeos,
@@ -46,7 +48,24 @@ fun NeonFlashText(
             1f at 440
         })
         launch { sweep.animateTo(1.4f, tween(900, easing = FastOutSlowInEasing)) }
-        glow.animateTo(0.45f, tween(1100, delayMillis = 300))
+        glow.animateTo(0.7f, tween(1100, delayMillis = 300))
+        // Después, como un letrero de neón de verdad: cada pocos segundos chisporrotea y le pasa un brillo.
+        var round = 0
+        while (true) {
+            delay(Random.nextLong(3_500, 7_000))
+            if (round++ % 2 == 0) {
+                sweep.snapTo(-0.4f)
+                launch { sweep.animateTo(1.4f, tween(900, easing = FastOutSlowInEasing)) }
+            }
+            glow.animateTo(0.7f, keyframes {
+                durationMillis = 420
+                1f at 50
+                0.2f at 110
+                0.95f at 190
+                0.35f at 250
+                1f at 330
+            })
+        }
     }
 
     val dark = isDarkTheme()
@@ -56,8 +75,8 @@ fun NeonFlashText(
     Text(
         text,
         style = style.copy(
-            color = lerp(base, color, 0.45f * g),
-            shadow = Shadow(color = color.copy(alpha = g.coerceIn(0f, 1f)), offset = Offset.Zero, blurRadius = 28f * g)
+            color = lerp(base, color, (0.75f * g).coerceAtMost(0.75f)),
+            shadow = Shadow(color = color.copy(alpha = g.coerceIn(0f, 1f)), offset = Offset.Zero, blurRadius = 36f * g)
         ),
         modifier = modifier
             // Capa aparte: así el brillo solo se pinta encima de las letras (SrcAtop).

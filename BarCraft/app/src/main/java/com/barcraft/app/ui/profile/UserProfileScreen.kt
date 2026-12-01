@@ -3,6 +3,7 @@
 package com.barcraft.app.ui.profile
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -59,6 +60,8 @@ import com.barcraft.app.ui.components.RoleBadge
 import com.barcraft.app.ui.components.SectionCard
 import com.barcraft.app.ui.components.UserAvatar
 import com.barcraft.app.ui.effects.NeonFlashText
+import com.barcraft.app.ui.motion.bokehBackground
+import com.barcraft.app.ui.motion.neonRing
 import com.barcraft.app.ui.effects.userNeon
 import com.barcraft.app.ui.navigation.LocalAppSession
 import com.barcraft.app.utils.appViewModel
@@ -151,9 +154,20 @@ fun UserProfileScreen(uid: String, onBack: () -> Unit, onOpenChat: (roomId: Stri
 @Composable
 private fun ProfileHeader(person: Person) {
     val p = person.profile
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        UserAvatar(p.name, size = 96.dp, uid = p.uid, photoId = p.photoId)
-        Spacer(Modifier.height(12.dp))
+    val neon = userNeon(p.name)
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        Modifier
+            .fillMaxWidth()
+            // Luces de bar desenfocadas detrás de la cabecera, con el color de esta persona.
+            .bokehBackground(listOf(neon, scheme.primary, scheme.tertiary)),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // Aro de neón girando alrededor del avatar, en todos los perfiles, del color del usuario.
+        Box(Modifier.padding(10.dp).neonRing(listOf(neon, scheme.tertiary, neon, scheme.primary))) {
+            UserAvatar(p.name, size = 96.dp, uid = p.uid, photoId = p.photoId)
+        }
+        Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             // El nombre destella en neón (su color) al entrar en el perfil.
             NeonFlashText(p.name, color = userNeon(p.name), style = MaterialTheme.typography.headlineSmall)
