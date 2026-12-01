@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.delay
@@ -282,14 +283,31 @@ fun LiquidBarBackground(state: LiquidState, modifier: Modifier = Modifier) {
     val colors = cocktailColors()
     Canvas(modifier.clipToBounds()) {
         drawRect(colors.glass)
-        drawCocktail(state, colors)
+        drawCocktail(state, colors, fill = 0.78f, bobScale = size.height)
     }
 }
 
-/** Fracción de la barra llena de cóctel. */
-private const val FILL = 0.78f
+/**
+ * Cóctel a pantalla completa: una capa de líquido que se queda siempre en la parte de la pantalla
+ * que está más abajo de verdad. Con el móvil de pie cubre todo el borde inferior (detrás de los
+ * botones de la barra); si lo tumbas, el mismo líquido se reparte a lo largo del lado que quede
+ * abajo. [depth] es la altura que tiene la capa con el móvil de pie. No bloquea toques.
+ */
+@Composable
+fun LiquidOverlay(state: LiquidState, depth: Dp, modifier: Modifier = Modifier) {
+    val colors = cocktailColors()
+    Canvas(modifier.clipToBounds()) {
+        val volume = depth.toPx() * size.width
+        val fill = (volume / (size.width * size.height)).coerceIn(0.01f, 0.95f)
+        drawCocktail(state, colors, fill = fill, bobScale = depth.toPx())
+    }
+}
 
-private fun DrawScope.drawCocktail(state: LiquidState, colors: CocktailColors) {
+/**
+ * Dibuja el cóctel llenando [fill] del área. [bobScale] es cuánto se desplaza la superficie
+ * (en píxeles) con un bote completo.
+ */
+private fun DrawScope.drawCocktail(state: LiquidState, colors: CocktailColors, fill: Float, bobScale: Float) {
     val w = size.width
     val h = size.height
     if (w <= 0f || h <= 0f) return
@@ -304,18 +322,18 @@ private fun DrawScope.drawCocktail(state: LiquidState, colors: CocktailColors) {
 
     // Nivel: la superficie es perpendicular a la gravedad y el volumen se conserva, así que al
     // girar el líquido se acumula en la esquina de abajo.
-    val c = levelFor(w, h, dx, dy, FILL)
+    val c = levelFor(w, h, dx, dy, fill)
     val cx = w / 2f
     val cy = h / 2f
     val k = c - (cx * dx + cy * dy)
     // El bote desplaza la superficie a lo largo de la gravedad.
-    val k2 = k + state.bob * h
+    val k2 = k + state.bob * bobScale
     val q0 = Offset(cx + k2 * dx, cy + k2 * dy)
     val down = Offset(dx, dy)
     val along = Offset(tx, ty)
     val reach = sqrt(w * w + h * h)
     val deepest = maxOf(0f, w * dx, h * dy, w * dx + h * dy)
-    val span = (deepest - c - state.bob * h).coerceAtLeast(1f)
+    val span = (deepest - c - state.bob * bobScale).coerceAtLeast(1f)
 
     val amp = 1.5.dp.toPx() + slosh * 12.dp.toPx()
     val steps = 96

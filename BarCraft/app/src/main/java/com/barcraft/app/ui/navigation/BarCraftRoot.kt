@@ -11,7 +11,15 @@ import com.barcraft.app.ui.motion.NavMotion
 import androidx.compose.ui.res.stringResource
 import com.barcraft.app.R
 import com.barcraft.app.ui.components.FitText
-import com.barcraft.app.ui.effects.LiquidBarBackground
+import com.barcraft.app.ui.effects.LiquidOverlay
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.Alignment
 import com.barcraft.app.ui.effects.cocktailColors
 import com.barcraft.app.ui.effects.liquidDrops
 import com.barcraft.app.ui.effects.rememberLiquidState
@@ -23,8 +31,6 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -134,22 +140,10 @@ private fun MainScaffoldFor(session: AppSession, onLogin: () -> Unit, onLogout: 
     CompositionLocalProvider(LocalAppSession provides session) {
         Box(Modifier.fillMaxSize().liquidDrops(liquid, cocktail)) {
         Scaffold(
+            // La barra real va por encima (abajo); aquí solo se reserva su hueco, sin fondo ni borde.
             bottomBar = {
                 if (showBottomBar) {
-                    Box {
-                    LiquidBarBackground(liquid, Modifier.matchParentSize())
-                    NavigationBar(containerColor = Color.Transparent) {
-                        tabs.forEach { tab ->
-                            val selected = current?.hierarchy?.any { it.route == tab.route } == true
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { nav.navigateToTab(tab.route) },
-                                icon = { Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null) },
-                                label = { FitText(stringResource(tab.labelRes)) }
-                            )
-                        }
-                    }
-                    }
+                    Spacer(Modifier.fillMaxWidth().navigationBarsPadding().height(CocktailNavBarHeight))
                 }
             }
         ) { padding ->
@@ -158,6 +152,21 @@ private fun MainScaffoldFor(session: AppSession, onLogin: () -> Unit, onLogout: 
             Box(Modifier.fillMaxSize().padding(bottom).consumeWindowInsets(bottom)) {
                 AppNavHost(nav, session, onLogin, onLogout)
             }
+        }
+        if (showBottomBar) {
+            // Cóctel a pantalla completa: se queda en la parte de abajo de verdad aunque gires el móvil.
+            val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            LiquidOverlay(liquid, depth = CocktailNavBarHeight + navInset, modifier = Modifier.fillMaxSize())
+            CocktailNavBar(
+                tabs = tabs,
+                isSelected = { tab -> current?.hierarchy?.any { it.route == tab.route } == true },
+                onSelect = { tab -> nav.navigateToTab(tab.route) },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .height(CocktailNavBarHeight)
+            )
         }
         }
     }
