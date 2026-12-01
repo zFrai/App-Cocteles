@@ -103,6 +103,8 @@ import com.barcraft.app.ui.lock.biometricAvailable
 import com.barcraft.app.ui.components.SectionCard
 import com.barcraft.app.ui.components.SectionTitle
 import com.barcraft.app.ui.components.UserAvatar
+import com.barcraft.app.ui.effects.NeonFlashText
+import com.barcraft.app.ui.effects.userNeon
 import com.barcraft.app.ui.navigation.AppView
 import com.barcraft.app.ui.navigation.LocalAppSession
 import com.barcraft.app.ui.qr.MyQrDialog
@@ -183,7 +185,9 @@ fun ProfileScreen(
                             UserAvatar(stringResource(R.string.profile_guest), size = 84.dp)
                         }
                         Spacer(Modifier.height(12.dp))
-                        Text(me?.name ?: stringResource(R.string.profile_guest), style = MaterialTheme.typography.headlineSmall)
+                        // El nombre destella en neón (su color) al entrar en el perfil.
+                        val myName = me?.name ?: stringResource(R.string.profile_guest)
+                        NeonFlashText(myName, color = userNeon(myName), style = MaterialTheme.typography.headlineSmall)
                         if (me != null) {
                             if (me.handle.isNotBlank()) {
                                 // Su identificador único: lo pueden usar otros para encontrarle en la pestaña Buscar.
