@@ -76,6 +76,7 @@ import com.barcraft.app.ui.components.UserAvatar
 import com.barcraft.app.ui.navigation.LocalAppSession
 import com.barcraft.app.utils.DateUtils
 import com.barcraft.app.utils.appViewModel
+import com.barcraft.app.ui.theme.solidMenuColor
 
 @Composable
 fun AdminScreen(
@@ -459,7 +460,7 @@ private fun UserAdminRow(
         trailingContent = {
             if (!isMe) Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.admin_actions)) }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = MaterialTheme.colorScheme.solidMenuColor) {
                     Role.entries.filter { it != user.role }.forEach { r ->
                         DropdownMenuItem(
                             text = { FitText(stringResource(R.string.admin_change_role, stringResource(r.labelRes))) },

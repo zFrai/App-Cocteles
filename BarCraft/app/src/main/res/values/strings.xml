@@ -58,6 +58,8 @@
     <string name="theme_medianoche_desc">Violeta y azul nocturno</string>
     <string name="theme_noche">Noche</string>
     <string name="theme_noche_desc">Neón sobre negro, para salir de copas</string>
+    <string name="theme_dia">Día</string>
+    <string name="theme_dia_desc">Noche, versión clara</string>
     <string name="theme_lavanda">Lavanda</string>
     <string name="theme_lavanda_desc">Medianoche, versión clara</string>
     <string name="theme_negroni">Negroni</string>
@@ -711,6 +713,10 @@
     <string name="theme_picker_expand">Mostrar temas</string>
     <string name="theme_picker_collapse">Ocultar temas</string>
     <string name="theme_picker_current">Tema actual</string>
+    <string name="theme_solidity_title">Solidez</string>
+    <string name="theme_solidity_hint">A la izquierda, tarjetas, barras y burbujas más transparentes; a la derecha, más sólidas.</string>
+    <string name="theme_solidity_transparent">Transparente</string>
+    <string name="theme_solidity_solid">Sólido</string>
 
     <!-- ===== Panel de Admin ===== -->
     <string name="admin_title">Panel de Admin</string>

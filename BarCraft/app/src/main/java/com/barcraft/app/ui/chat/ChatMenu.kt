@@ -47,6 +47,7 @@ import com.barcraft.app.model.ChatMessage
 import com.barcraft.app.model.MessageType
 import com.barcraft.app.model.PrivateSettings
 import com.barcraft.app.ui.components.FitText
+import com.barcraft.app.ui.theme.solidMenuColor
 
 /** Qué se puede hacer desde el menú ⋮ de una conversación. */
 enum class ChatMenuAction { PROFILE, SEARCH, NICKNAME, MUTE, RESTRICT, REPORT, BLOCK }
@@ -66,7 +67,7 @@ fun ChatOptionsMenu(
     blockedByMe: Boolean,
     onAction: (ChatMenuAction) -> Unit
 ) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.solidMenuColor) {
         val item: @Composable (String, ImageVector, ChatMenuAction, Boolean) -> Unit = { text, icon, action, danger ->
             ChatMenuItem(text, icon, danger) { onDismiss(); onAction(action) }
         }

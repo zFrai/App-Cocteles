@@ -45,6 +45,7 @@ import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
+import com.barcraft.app.ui.theme.LocalSurfaceAlpha
 
 /** Gota que queda en la pantalla al agitar el móvil. Posición en fracción de pantalla (0..1). */
 @Immutable
@@ -298,7 +299,9 @@ fun LiquidBarBackground(state: LiquidState, modifier: Modifier = Modifier) {
 @Composable
 fun LiquidOverlay(state: LiquidState, depth: Dp, modifier: Modifier = Modifier) {
     val colors = cocktailColors()
-    Canvas(modifier.clipToBounds()) {
+    // Control de solidez de los temas: a la izquierda el cóctel también se vuelve más transparente.
+    val surfaceAlpha = LocalSurfaceAlpha.current
+    Canvas(modifier.clipToBounds().graphicsLayer { alpha = surfaceAlpha }) {
         val volume = depth.toPx() * size.width
         val fill = (volume / (size.width * size.height)).coerceIn(0.01f, 0.95f)
         drawCocktail(state, colors, fill = fill, bobScale = depth.toPx())
@@ -314,7 +317,8 @@ fun LiquidOverlay(state: LiquidState, depth: Dp, modifier: Modifier = Modifier) 
 fun LiquidBackground(modifier: Modifier = Modifier, fill: Float = 0.5f, alpha: Float = 0.6f) {
     val state = rememberLiquidState(enabled = true, splashDrops = false)
     val colors = cocktailColors()
-    Canvas(modifier.clipToBounds().graphicsLayer { this.alpha = alpha }) {
+    val surfaceAlpha = LocalSurfaceAlpha.current
+    Canvas(modifier.clipToBounds().graphicsLayer { this.alpha = alpha * surfaceAlpha }) {
         drawCocktail(state, colors, fill = fill, bobScale = size.height * 0.15f)
     }
 }

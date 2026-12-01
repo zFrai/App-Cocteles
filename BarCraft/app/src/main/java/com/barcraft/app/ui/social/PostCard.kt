@@ -51,6 +51,7 @@ import com.barcraft.app.ui.components.RemoteImage
 import com.barcraft.app.ui.components.RoleBadge
 import com.barcraft.app.ui.components.UserAvatar
 import com.barcraft.app.utils.DateUtils
+import com.barcraft.app.ui.theme.solidMenuColor
 
 /** Tarjeta de publicación del muro. */
 @Composable
@@ -104,7 +105,7 @@ fun PostCard(
                 }
                 if (isMine || canModerate || onReport != null) Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.post_options)) }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = MaterialTheme.colorScheme.solidMenuColor) {
                         if (isMine && onEdit != null) DropdownMenuItem(
                             text = { Text(stringResource(R.string.action_edit)) },
                             leadingIcon = { Icon(Icons.Outlined.Edit, null) },

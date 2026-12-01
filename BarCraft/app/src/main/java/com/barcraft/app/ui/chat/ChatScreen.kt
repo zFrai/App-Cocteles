@@ -104,6 +104,7 @@ import com.barcraft.app.utils.DateUtils
 import com.barcraft.app.utils.appContainer
 import com.barcraft.app.utils.appViewModel
 import kotlinx.coroutines.delay
+import com.barcraft.app.ui.theme.LocalSurfaceAlpha
 
 /** Conversación en tiempo real: texto, fotos, notas de voz, GIFs, stickers y reacciones. */
 @Composable
@@ -447,11 +448,12 @@ private fun MessageItem(
     onSaveRecipe: (() -> Unit)? = null
 ) {
     val shape = if (mine) RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp) else RoundedCornerShape(18.dp, 18.dp, 18.dp, 4.dp)
+    // Con el control de solidez de los temas, las burbujas dejan ver el cóctel del fondo.
     val bubbleColor = when {
         highlighted -> MaterialTheme.colorScheme.tertiaryContainer
         mine -> MaterialTheme.colorScheme.primaryContainer
         else -> MaterialTheme.colorScheme.surfaceContainerHigh
-    }
+    }.let { it.copy(alpha = it.alpha * LocalSurfaceAlpha.current) }
     val onBubble = when {
         highlighted -> MaterialTheme.colorScheme.onTertiaryContainer
         mine -> MaterialTheme.colorScheme.onPrimaryContainer
