@@ -330,7 +330,8 @@ private fun AppNavHost(
                 UserProfileScreen(
                     uid = entry.arguments?.getString("uid").orEmpty(),
                     onBack = { nav.popBackStack() },
-                    onOpenChat = { roomId -> nav.navigate(Routes.chat(roomId)) }
+                    onOpenChat = { roomId -> nav.navigate(Routes.chat(roomId)) },
+                    onOpenRecipe = { nav.navigate(Routes.sharedRecipe(it.authorId, it.id)) }
                 )
             }
         }

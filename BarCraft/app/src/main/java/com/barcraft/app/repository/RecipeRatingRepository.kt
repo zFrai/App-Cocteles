@@ -41,6 +41,10 @@ class RecipeRatingRepository(private val db: FirebaseFirestore) {
     fun observeStats(authorId: String, recipeId: String): Flow<RatingStats> =
         stats(authorId, recipeId).snapshotFlow().map { it.toStats() }
 
+    /** La media de una receta, una sola vez (para ordenar Favoritos por fama, #119). */
+    suspend fun getStats(authorId: String, recipeId: String): RatingStats =
+        stats(authorId, recipeId).get().await().toStats()
+
     /** Mi valoración de esta receta, o null si aún no he valorado. */
     fun observeMine(authorId: String, recipeId: String, myUid: String): Flow<RecipeRating?> =
         votes(authorId, recipeId).document(myUid).snapshotFlow()

@@ -48,7 +48,9 @@ import com.barcraft.app.model.ReportSubject
 import com.barcraft.app.model.ReportTarget
 import com.barcraft.app.ui.social.rememberContentReport
 import androidx.compose.material.icons.outlined.Flag
+import com.barcraft.app.model.FavoriteSort
 import com.barcraft.app.model.FollowState
+import com.barcraft.app.model.SharedRecipe
 import com.barcraft.app.model.UserProfile
 import com.barcraft.app.ui.chat.PeopleViewModel
 import com.barcraft.app.ui.chat.Person
@@ -68,9 +70,15 @@ import com.barcraft.app.utils.appViewModel
 fun canSeeProfile(viewer: UserProfile, person: Person): Boolean =
     !person.profile.privateAccount || person.iFollow == FollowState.FOLLOWING || viewer.isAdmin
 
-/** Perfil de otra persona: foto, descripción, redes y local donde trabaja. */
+/** Perfil de otra persona: foto, descripción, redes, local donde trabaja y sus Favoritos (#119). */
 @Composable
-fun UserProfileScreen(uid: String, onBack: () -> Unit, onOpenChat: (roomId: String) -> Unit) {
+fun UserProfileScreen(
+    uid: String,
+    onBack: () -> Unit,
+    onOpenChat: (roomId: String) -> Unit,
+    /** Abrir una receta de sus Favoritos (#119). */
+    onOpenRecipe: (SharedRecipe) -> Unit = {}
+) {
     val me = LocalAppSession.current.profile ?: return
     val vm = appViewModel(key = "people_profile_${me.uid}") { PeopleViewModel(it, me) }
     val people by vm.state.collectAsStateWithLifecycle()
@@ -78,6 +86,13 @@ fun UserProfileScreen(uid: String, onBack: () -> Unit, onOpenChat: (roomId: Stri
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
     val person = people.byUid(uid)
     val report = rememberContentReport(snackbar, onLogin = {})
+    // Favoritos (#119): se leen solo si se puede ver el perfil completo (las reglas también lo exigen).
+    val canSee = person != null && !person.blocked && canSeeProfile(me, person)
+    val favVm = if (canSee) appViewModel(key = "profile_favs_${uid}_${me.uid}") {
+        ProfileFavoritesViewModel(it, uid, me.uid)
+    } else null
+    val favorites = favVm?.favorites?.collectAsStateWithLifecycle()?.value
+    val favSort = favVm?.sort?.collectAsStateWithLifecycle()?.value ?: FavoriteSort.LATEST
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -129,6 +144,13 @@ fun UserProfileScreen(uid: String, onBack: () -> Unit, onOpenChat: (roomId: Stri
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
+                    if (favVm != null) profileFavorites(
+                        favorites = favorites,
+                        sort = favSort,
+                        canFilter = FavoriteSort.canFilter(me),
+                        onSort = favVm::setSort,
+                        onOpen = onOpenRecipe
+                    )
                 } else item {
                     SectionCard {
                         Row(verticalAlignment = Alignment.CenterVertically) {

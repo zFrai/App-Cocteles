@@ -109,10 +109,10 @@ service cloud.firestore {
       }
 
       // Favoritos de la Vista Cliente (#123, ver FavoritesRepository): solo su dueño los escribe.
-      // Los ven quienes pueden ver su perfil completo (#119): cuenta pública, o le sigues.
+      // Los ven quienes pueden ver su perfil completo (#119): cuenta pública, le sigues, o eres Admin.
       match /favorites/{favId} {
         allow read: if signedIn()
-                    && (request.auth.uid == uid || !isPrivate(uid) || follows(request.auth.uid, uid));
+                    && (request.auth.uid == uid || !isPrivate(uid) || follows(request.auth.uid, uid) || isAdmin());
         allow create, update: if active() && request.auth.uid == uid
                               && request.resource.data.keys().hasOnly(['authorId', 'recipeId', 'recipe', 'savedAt'])
                               && request.resource.data.authorId is string

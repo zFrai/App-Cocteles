@@ -763,6 +763,12 @@
     <string name="detail_ratings_need_account">Las valoraciones llegan desde Comunidad. Inicia sesión y comparte la receta para recibirlas.</string>
     <string name="detail_ratings_share_first">Comparte la receta como Seguidores o Pública para que la valoren. Solo tú verás quién la valoró y qué comentó.</string>
     <string name="detail_ratings_only_you">Solo tú ves estas valoraciones. Los demás solo ven la media.</string>
+    <string name="user_profile_favorites">Favoritos</string>
+    <string name="user_profile_favorites_none">Aún no tiene favoritos.</string>
+    <string name="user_profile_favorites_none_own">Ninguno de sus favoritos es receta tuya.</string>
+    <string name="favorites_sort_latest">Último añadido</string>
+    <string name="favorites_sort_own">Propio</string>
+    <string name="favorites_sort_fame">Fama</string>
     <string name="rating_yours">Tu valoración</string>
     <string name="rating_private_note">Solo %1$s verá tu valoración y tu comentario. Los demás ven la media.</string>
     <string name="rating_sign_in">Inicia sesión para valorar esta receta.</string>
