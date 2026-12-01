@@ -52,7 +52,7 @@ Recetario de coctelería para Android con su propia comunidad. Los barmans guard
 - Todo se guarda en el móvil con Room y funciona sin conexión. Cada cuenta ve solo sus recetas, aunque compartan móvil.
 - La pestaña Recetas tiene una barra de una sola fila: **«Mis cócteles»** a la izquierda (con el número de recetas debajo) y el filtro de favoritos ❤ a la derecha.
 
-### Copia en la nube *(PR #180, pendiente de fusionar)*
+### Copia en la nube
 - **Todas las recetas** de la cuenta, también las **privadas**, se guardan en Firestore y se recuperan al iniciar sesión en otro móvil.
 - Al abrir la app se junta la copia de la nube con la del móvil: lo nuevo se baja, lo borrado en otro móvil se borra aquí y, si una receta cambió en los dos sitios, gana la del móvil. Después cada cambio (crear, editar, favorito, importar, borrar) se sube solo.
 - Las recetas que ya existían se suben solas la primera vez. Sin conexión todo sigue funcionando y los cambios se envían después.
@@ -465,7 +465,7 @@ Ingredientes, pasos y valoraciones se borran en cascada con su cóctel. La base 
 | Colección | Qué guarda |
 |---|---|
 | `users/{uid}` | Perfil: nombre, rol, @tag, foto, descripción, enlaces, cuenta privada, bloqueo |
-| `users/{uid}/recipes` | Recetas compartidas (Seguidores o Pública). Con #180, también las privadas, que solo lee su dueño |
+| `users/{uid}/recipes` | Todas las recetas de la cuenta (copia en la nube para recuperarlas en otro móvil). Las privadas solo las lee su dueño; Comunidad ve Seguidores y Pública |
 | `users/{uid}/recipeRatings/{receta}` | Media pública de una receta (`sum`, `count`) |
 | `users/{uid}/recipeRatings/{receta}/votes/{uid}` | Una valoración por persona (editable por quien votó), solo visible para el autor, quien votó y el Admin |
 | `users/{uid}/favorites` | Favoritos, con una copia de cada receta |
@@ -502,10 +502,10 @@ Hecho en `Development`:
 - [x] **Menú ⋮ del chat:** ver perfil, buscar, apodo, silenciar, restringir, denunciar y bloquear (#164).
 - [x] **Perfil de otra persona:** favoritos y filtros (#119).
 - [x] **Recetas:** título y filtro de favoritos en una sola fila (#179).
+- [x] **Recetas en la nube**, también las privadas, para recuperarlas en otro móvil (#180).
 
 En marcha:
 
-- [ ] **Recetas en la nube**, también las privadas (#180, pendiente de fusionar).
 - [ ] **Notificaciones push** con la app cerrada (#115): el código está en `Development`; falta el plan Blaze, desplegar las funciones y activar `serverPush`.
 - [ ] **Animaciones de ocio nocturno** (#124): hechas en `Dev-Animaciones`, falta fusionarlas en `Development`.
 - [ ] **Interfaz:** revisar a mano el tema claro, el oscuro y el texto grande (#112).
