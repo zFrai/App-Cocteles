@@ -3,6 +3,12 @@ package com.barcraft.app.ui.navigation
 import androidx.compose.ui.res.stringResource
 import com.barcraft.app.R
 import com.barcraft.app.ui.components.FitText
+import com.barcraft.app.ui.effects.LiquidBarBackground
+import com.barcraft.app.ui.effects.cocktailColors
+import com.barcraft.app.ui.effects.liquidDrops
+import com.barcraft.app.ui.effects.rememberLiquidState
+import com.barcraft.app.ui.effects.tapSparks
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -66,6 +72,8 @@ fun BarCraftRoot() {
     val state by sessionVm.state.collectAsStateWithLifecycle()
     val clientView by sessionVm.clientView.collectAsStateWithLifecycle()
 
+    // Chispazo de neón en cada pulsación, en toda la app (login incluido).
+    Box(Modifier.fillMaxSize().tapSparks()) {
     when (val s = state) {
         SessionState.Loading -> SessionLoadingScreen(onLogout = sessionVm::logout)
         SessionState.SignedOut -> AuthFlow(onContinueAsGuest = sessionVm::continueAsGuest)
@@ -91,6 +99,7 @@ fun BarCraftRoot() {
             )
         }
     }
+    }
 }
 
 @Composable
@@ -109,11 +118,18 @@ private fun MainScaffoldFor(session: AppSession, onLogin: () -> Unit, onLogout: 
     val tabs = TopDestination.forView(session.view)
     val showBottomBar = tabs.any { tab -> current?.hierarchy?.any { it.route == tab.route } == true }
 
+    // Cóctel de la barra inferior: se mueve con el móvil y salpica gotas al agitarlo.
+    val liquid = rememberLiquidState(enabled = showBottomBar)
+    val cocktail = cocktailColors()
+
     CompositionLocalProvider(LocalAppSession provides session) {
+        Box(Modifier.fillMaxSize().liquidDrops(liquid, cocktail)) {
         Scaffold(
             bottomBar = {
                 if (showBottomBar) {
-                    NavigationBar {
+                    Box {
+                    LiquidBarBackground(liquid, Modifier.matchParentSize())
+                    NavigationBar(containerColor = Color.Transparent) {
                         tabs.forEach { tab ->
                             val selected = current?.hierarchy?.any { it.route == tab.route } == true
                             NavigationBarItem(
@@ -124,6 +140,7 @@ private fun MainScaffoldFor(session: AppSession, onLogin: () -> Unit, onLogout: 
                             )
                         }
                     }
+                    }
                 }
             }
         ) { padding ->
@@ -132,6 +149,7 @@ private fun MainScaffoldFor(session: AppSession, onLogin: () -> Unit, onLogout: 
             Box(Modifier.fillMaxSize().padding(bottom).consumeWindowInsets(bottom)) {
                 AppNavHost(nav, session, onLogin, onLogout)
             }
+        }
         }
     }
 }
