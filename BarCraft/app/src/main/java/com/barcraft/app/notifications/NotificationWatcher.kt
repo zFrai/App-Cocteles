@@ -6,6 +6,7 @@ import com.barcraft.app.AppContainer
 import com.barcraft.app.R
 import com.barcraft.app.utils.Txt
 import com.barcraft.app.model.NotificationPrefs
+import com.barcraft.app.model.PrivateSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -40,7 +41,11 @@ class NotificationWatcher(private val container: AppContainer) {
                     val prefs = container.userRepository.observeNotificationPrefs(uid)
                         .catch { emit(NotificationPrefs()) }
                         .stateIn(this, SharingStarted.Eagerly, NotificationPrefs())
-                    launch { watchMessages(uid, prefs) }
+                    // Silenciados, restringidos y apodos (menú ⋮ de cada chat).
+                    val settings = container.friendsRepository.observeSettings(uid)
+                        .catch { emit(PrivateSettings()) }
+                        .stateIn(this, SharingStarted.Eagerly, PrivateSettings())
+                    launch { watchMessages(uid, prefs, settings) }
                     launch { watchFollowers(uid, prefs) }
                     launch { watchComments(uid, prefs) }
                 }
@@ -51,13 +56,21 @@ class NotificationWatcher(private val container: AppContainer) {
     private fun inForeground(): Boolean =
         ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
 
-    private suspend fun watchMessages(uid: String, prefs: StateFlow<NotificationPrefs>) {
+    private suspend fun watchMessages(
+        uid: String,
+        prefs: StateFlow<NotificationPrefs>,
+        settings: StateFlow<PrivateSettings>
+    ) {
         var marks: Map<String, Long>? = null
         container.chatRepository.observeRooms(uid).catch { }.collect { rooms ->
             // Con la app delante no se avisa del chat abierto; en segundo plano, de todos.
             val open = if (inForeground()) NotificationRoute.openRoomId else null
             if (prefs.value.messages) {
-                NotificationDiff.newMessages(marks, rooms, uid, open).forEach { notifier.message(it, uid) }
+                val s = settings.value
+                val silenced = (s.muted + s.restricted).toSet()
+                NotificationDiff.newMessages(marks, rooms, uid, open, silenced).forEach { room ->
+                    notifier.message(room, uid, s.displayName(room.otherId(uid), room.otherName(uid)))
+                }
             }
             marks = NotificationDiff.messageMarks(rooms)
         }

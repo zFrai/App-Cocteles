@@ -15,13 +15,16 @@ object NotificationDiff {
         previous: Map<String, Long>?,
         rooms: List<ChatRoom>,
         myUid: String,
-        openRoomId: String?
+        openRoomId: String?,
+        /** Personas silenciadas o restringidas desde el menú del chat: no avisan. */
+        silenced: Set<String> = emptySet()
     ): List<ChatRoom> {
         if (previous == null) return emptyList()
         return rooms.filter { r ->
             r.lastSenderId.isNotEmpty() && r.lastSenderId != myUid
                 && r.id != openRoomId
                 && !r.isBlocked
+                && r.otherId(myUid) !in silenced
                 && r.updatedAt > (previous[r.id] ?: 0L)
         }
     }

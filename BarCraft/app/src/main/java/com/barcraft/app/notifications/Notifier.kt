@@ -41,10 +41,11 @@ class Notifier(private val context: Context) {
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
             )
 
-    fun message(room: ChatRoom, myUid: String) = show(
+    /** [title] permite usar el apodo privado que le he puesto a la otra persona. */
+    fun message(room: ChatRoom, myUid: String, title: String = room.otherName(myUid)) = show(
         channel = CHANNEL_MESSAGES,
         id = "chat:${room.id}",
-        title = room.otherName(myUid),
+        title = title,
         text = room.lastMessage.ifBlank { context.getString(R.string.notif_new_message) },
         route = Routes.chat(room.id)
     )
