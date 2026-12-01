@@ -135,15 +135,16 @@ class LiquidState {
     /** Un paso de la física. [dt] en segundos. */
     internal fun step(dt: Float) {
         // Muelle poco amortiguado hacia la gravedad real: se pasa un poco y vuelve, como un líquido.
-        val accel = wrapPi(targetAngle - angle) * 30f - velocity * 3.5f
+        // Valores suaves para que el movimiento tenga algo de "peso" (no siga al móvil al instante).
+        val accel = wrapPi(targetAngle - angle) * 12f - velocity * 2.6f
         velocity = (velocity + accel * dt).coerceIn(-12f, 12f)
         angle = wrapPi(angle + velocity * dt)
         // Muelle del bote: sube, cae y rebota un par de veces.
-        val bobAccel = -bob * 70f - bobVelocity * 4.5f
+        val bobAccel = -bob * 35f - bobVelocity * 3.2f
         bobVelocity = (bobVelocity + bobAccel * dt).coerceIn(-6f, 6f)
         bob = (bob + bobVelocity * dt).coerceIn(-0.7f, 0.5f)
         slosh = (slosh * exp(-dt * 1.0f) + abs(velocity) * 0.02f * dt * 60f * 0.25f).coerceIn(0f, 1f)
-        phase = (phase + dt * (1.1f + slosh * 7f)) % 1000f
+        phase = (phase + dt * (0.8f + slosh * 5f)) % 1000f
         val now = SystemClock.uptimeMillis()
         clock = now
         if (drops.isNotEmpty()) {
@@ -187,7 +188,7 @@ fun rememberLiquidState(enabled: Boolean = true): LiquidState {
                     ready = true
                 }
                 // Filtro paso bajo: separa la gravedad (inclinación) de los golpes (sacudidas).
-                for (i in 0..2) gravity[i] = gravity[i] * 0.85f + v[i] * 0.15f
+                for (i in 0..2) gravity[i] = gravity[i] * 0.92f + v[i] * 0.08f
                 val rotation = view.display?.rotation ?: Surface.ROTATION_0
                 val (gx, gy) = toScreen(gravity[0], gravity[1], rotation)
                 // Solo si el móvil no está plano: tumbado en la mesa, el líquido se queda como estaba.
