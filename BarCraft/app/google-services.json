@@ -30,6 +30,14 @@
           }
         },
         {
+          "client_id": "425283910356-nppe6cmqlrtl2glsqdll6pn0gvl9nggu.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.barcraft.app",
+            "certificate_hash": "e17680bc7cd9034a89cb9d959ae91cf9eee5e651"
+          }
+        },
+        {
           "client_id": "425283910356-bl4hkp64u5ps8mkl0v2e7s4321sppspp.apps.googleusercontent.com",
           "client_type": 3
         }
