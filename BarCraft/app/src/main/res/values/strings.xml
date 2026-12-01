@@ -717,6 +717,9 @@
     <string name="theme_solidity_hint">A la izquierda, tarjetas, barras y burbujas más transparentes; a la derecha, más sólidas.</string>
     <string name="theme_solidity_transparent">Transparente</string>
     <string name="theme_solidity_solid">Sólido</string>
+    <string name="theme_solidity_off_hint">Apagado: todo sólido y sin cóctel líquido. Gasta menos batería y calienta menos el móvil.</string>
+    <string name="theme_dynamic_title">Perfil dinámico</string>
+    <string name="theme_dynamic_desc">Activa las animaciones: neón, chispazos, cóctel líquido y onda de la barra.</string>
 
     <!-- ===== Panel de Admin ===== -->
     <string name="admin_title">Panel de Admin</string>

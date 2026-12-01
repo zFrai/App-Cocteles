@@ -55,4 +55,14 @@ class AppViewTest {
         assertTrue(AppSession(profile = barman, firebaseEnabled = true).canSwitchView)
         assertFalse(AppSession(profile = cliente, firebaseEnabled = true).canSwitchView)
     }
+
+    @Test
+    fun animacionesSiempreEnVistaClienteYOpcionalesEnVistaBarman() {
+        assertTrue(dynamicEffectsFor(viewFor(Role.CLIENTE, clientViewChosen = false), dynamicProfile = false))
+        assertTrue(dynamicEffectsFor(viewFor(null, clientViewChosen = false), dynamicProfile = false))
+        assertTrue(dynamicEffectsFor(viewFor(Role.BARMAN, clientViewChosen = true), dynamicProfile = false))
+        assertFalse(dynamicEffectsFor(viewFor(Role.BARMAN, clientViewChosen = false), dynamicProfile = false))
+        assertFalse(dynamicEffectsFor(viewFor(Role.ADMIN, clientViewChosen = false), dynamicProfile = false))
+        assertTrue(dynamicEffectsFor(viewFor(Role.ADMIN, clientViewChosen = false), dynamicProfile = true))
+    }
 }

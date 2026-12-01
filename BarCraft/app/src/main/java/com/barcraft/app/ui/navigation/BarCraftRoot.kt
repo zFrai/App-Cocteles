@@ -24,6 +24,8 @@ import com.barcraft.app.ui.effects.cocktailColors
 import com.barcraft.app.ui.effects.liquidDrops
 import com.barcraft.app.ui.effects.rememberLiquidState
 import com.barcraft.app.ui.effects.tapSparks
+import com.barcraft.app.ui.theme.LocalDynamicEffects
+import com.barcraft.app.ui.theme.LocalLiquidEnabled
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -86,9 +88,23 @@ fun BarCraftRoot() {
     val sessionVm = appViewModel { SessionViewModel(it) }
     val state by sessionVm.state.collectAsStateWithLifecycle()
     val clientView by sessionVm.clientView.collectAsStateWithLifecycle()
+    val dynamicProfile by sessionVm.dynamicProfile.collectAsStateWithLifecycle()
+    val solidityOn by sessionVm.solidityEnabled.collectAsStateWithLifecycle()
 
+    // Animaciones decorativas según la vista: siempre en la de Cliente (y en login, bloqueo...),
+    // en la de Barman solo con "Perfil dinámico".
+    val effects = when (val s = state) {
+        is SessionState.Local -> dynamicEffectsFor(viewFor(null, clientView, s.firebaseEnabled), dynamicProfile)
+        is SessionState.SignedIn -> dynamicEffectsFor(viewFor(s.profile.role, clientView), dynamicProfile)
+        else -> true
+    }
+
+    CompositionLocalProvider(
+        LocalDynamicEffects provides effects,
+        LocalLiquidEnabled provides (effects && solidityOn)
+    ) {
     // Chispazo de neón en cada pulsación, en toda la app (login incluido).
-    Box(Modifier.fillMaxSize().tapSparks()) {
+    Box(Modifier.fillMaxSize().then(if (effects) Modifier.tapSparks() else Modifier)) {
     when (val s = state) {
         SessionState.Loading -> SessionLoadingScreen(onLogout = sessionVm::logout)
         SessionState.SignedOut -> AuthFlow(onContinueAsGuest = sessionVm::continueAsGuest)
@@ -115,6 +131,7 @@ fun BarCraftRoot() {
         }
     }
     }
+    }
 }
 
 @Composable
@@ -133,12 +150,13 @@ private fun MainScaffoldFor(session: AppSession, onLogin: () -> Unit, onLogout: 
     val tabs = TopDestination.forView(session.view)
     val showBottomBar = tabs.any { tab -> current?.hierarchy?.any { it.route == tab.route } == true }
 
-    // Cóctel de la barra inferior: se mueve con el móvil y salpica gotas al agitarlo.
-    val liquid = rememberLiquidState(enabled = showBottomBar)
+    // Cóctel de la barra inferior: se mueve con el móvil y salpica gotas al agitarlo. Sin líquido
+    // (Solidez apagada o sin animaciones) no se crea: ni sensor ni bucle de fotogramas.
+    val liquid = if (LocalLiquidEnabled.current) rememberLiquidState(enabled = showBottomBar) else null
     val cocktail = cocktailColors()
 
     CompositionLocalProvider(LocalAppSession provides session) {
-        Box(Modifier.fillMaxSize().liquidDrops(liquid, cocktail)) {
+        Box(Modifier.fillMaxSize().then(if (liquid != null) Modifier.liquidDrops(liquid, cocktail) else Modifier)) {
         Scaffold(
             // La barra real va por encima (abajo); aquí solo se reserva su hueco, sin fondo ni borde.
             bottomBar = {
@@ -156,7 +174,7 @@ private fun MainScaffoldFor(session: AppSession, onLogin: () -> Unit, onLogout: 
         if (showBottomBar) {
             // Cóctel a pantalla completa: se queda en la parte de abajo de verdad aunque gires el móvil.
             val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-            LiquidOverlay(liquid, depth = CocktailNavBarHeight + navInset, modifier = Modifier.fillMaxSize())
+            if (liquid != null) LiquidOverlay(liquid, depth = CocktailNavBarHeight + navInset, modifier = Modifier.fillMaxSize())
             CocktailNavBar(
                 tabs = tabs,
                 isSelected = { tab -> current?.hierarchy?.any { it.route == tab.route } == true },

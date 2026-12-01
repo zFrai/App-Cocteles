@@ -116,6 +116,20 @@ fun surfaceAlphaFor(solidity: Float): Float =
 val LocalSurfaceAlpha = compositionLocalOf { 1f }
 
 /**
+ * Animaciones decorativas (chispazos, neón, líquido, onda de la barra...). Comensales e invitados
+ * las tienen siempre; Barman y Admin solo si activan "Perfil dinámico" en Tema del perfil.
+ * Se decide en [com.barcraft.app.ui.navigation.BarCraftRoot] con [dynamicEffectsFor].
+ */
+val LocalDynamicEffects = compositionLocalOf { true }
+
+/**
+ * Cóctel líquido (barra, gotas y fondo de los chats). Hace falta [LocalDynamicEffects] y además
+ * tener encendido el interruptor de Solidez: apagarlo quita el líquido para que el móvil no se
+ * caliente ni gaste batería.
+ */
+val LocalLiquidEnabled = compositionLocalOf { true }
+
+/**
  * Tarjetas, listas y fichas se vuelven translúcidas. Se quedan sólidos el fondo, `surface`
  * (barras superiores), `surfaceContainerHigh` (diálogos) y `surfaceContainerLow` (hojas
  * inferiores), para que los diálogos y menús se sigan leyendo bien.
