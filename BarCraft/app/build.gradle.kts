@@ -33,6 +33,9 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "GIPHY_API_KEY", "\"${secrets.getProperty("GIPHY_API_KEY", "")}\"")
+        // Avisos desde el servidor (#115). Ponlo a true en gradle.properties solo después de desplegar
+        // las Cloud Functions de BarCraft/functions; mientras sea false avisa NotificationWatcher.
+        buildConfigField("boolean", "SERVER_PUSH", (findProperty("barcraft.serverPush") ?: "false").toString())
     }
 
     buildTypes {
@@ -125,6 +128,8 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
+    // Avisos con la app cerrada (#115): token del móvil y mensajes de las Cloud Functions
+    implementation(libs.firebase.messaging)
 
     // QR del perfil: zxing genera el código; el escáner de Google Play services lo lee sin pedir permiso de cámara
     implementation(libs.zxing.core)

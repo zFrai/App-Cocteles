@@ -51,4 +51,6 @@ object Collections {
     const val BARMAN_REQUESTS = "barmanRequests"
     const val PRIVATE = "private"
     const val SETTINGS_DOC = "settings"
+    /** `users/{uid}/private/push`: tokens de FCM de mis móviles (#115). */
+    const val PUSH_DOC = "push"
 }
