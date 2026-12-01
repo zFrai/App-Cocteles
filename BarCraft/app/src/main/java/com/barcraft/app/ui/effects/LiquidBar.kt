@@ -190,16 +190,16 @@ fun cocktailColors(): CocktailColors {
     return if (dark) {
         CocktailColors(
             glass = scheme.surfaceContainer,
-            top = lerp(scheme.tertiary, scheme.primary, 0.35f).copy(alpha = 0.55f),
-            bottom = lerp(scheme.primary, scheme.primaryContainer, 0.45f).copy(alpha = 0.85f),
-            foam = Color.White.copy(alpha = 0.5f),
+            top = lerp(scheme.tertiary, scheme.primary, 0.35f).copy(alpha = 0.8f),
+            bottom = lerp(scheme.primary, scheme.primaryContainer, 0.55f).copy(alpha = 0.95f),
+            foam = Color.White.copy(alpha = 0.7f),
             rim = scheme.tertiary
         )
     } else {
         CocktailColors(
             glass = scheme.surfaceContainer,
-            top = lerp(scheme.tertiaryContainer, scheme.primaryContainer, 0.4f).copy(alpha = 0.75f),
-            bottom = lerp(scheme.primary, scheme.primaryContainer, 0.55f).copy(alpha = 0.5f),
+            top = lerp(scheme.tertiaryContainer, scheme.tertiary, 0.35f).copy(alpha = 0.9f),
+            bottom = lerp(scheme.primary, scheme.primaryContainer, 0.5f).copy(alpha = 0.75f),
             foam = Color.White.copy(alpha = 0.85f),
             rim = scheme.primary
         )
@@ -223,7 +223,7 @@ private fun DrawScope.drawCocktail(state: LiquidState, colors: CocktailColors) {
     val w = size.width
     val h = size.height
     if (w <= 0f || h <= 0f) return
-    val level = h * 0.38f
+    val level = h * 0.22f
     val tilt = state.tilt
     val phase = state.phase
     val slosh = state.slosh
@@ -270,8 +270,8 @@ private fun DrawScope.drawCocktail(state: LiquidState, colors: CocktailColors) {
     }
 
     // Línea de espuma brillante en la superficie, con halo neón.
-    drawPath(surface, colors.rim, alpha = 0.25f, style = Stroke(width = 6.dp.toPx()))
-    drawPath(surface, colors.foam, style = Stroke(width = 1.5.dp.toPx()))
+    drawPath(surface, colors.rim, alpha = 0.35f, style = Stroke(width = 10.dp.toPx()))
+    drawPath(surface, colors.foam, style = Stroke(width = 3.dp.toPx()))
 }
 
 /**
