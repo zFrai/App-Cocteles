@@ -31,6 +31,11 @@ class ProfileViewModel(private val container: AppContainer) : ViewModel() {
 
     fun setTheme(theme: AppTheme) = container.settings.setTheme(theme)
 
+    /** Control de solidez de los temas (0 = transparente, 1 = sólido). */
+    val solidity: StateFlow<Float> = container.settings.solidity
+
+    fun setSolidity(value: Float, persist: Boolean) = container.settings.setSolidity(value, persist)
+
     /** Publicaciones, seguidores y seguidos del usuario, para los contadores de la cabecera. */
     fun stats(uid: String): Flow<ProfileStats> = combine(
         container.socialRepository.observeByAuthor(uid),

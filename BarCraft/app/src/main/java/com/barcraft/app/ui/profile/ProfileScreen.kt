@@ -131,6 +131,7 @@ fun ProfileScreen(
     val me = session.profile
     val vm = appViewModel { ProfileViewModel(it) }
     val theme by vm.theme.collectAsStateWithLifecycle()
+    val solidity by vm.solidity.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val notifier = appContainer().notifier
     var notificationsAllowed by remember { mutableStateOf(notifier.canNotify()) }
@@ -422,7 +423,14 @@ fun ProfileScreen(
 
             // ── Tema ──────────────────────────────────────────────────
             // Todos los usuarios eligen su tema, también los comensales.
-            item { ThemePicker(current = theme, onApply = vm::setTheme) }
+            item {
+                ThemePicker(
+                    current = theme,
+                    onApply = vm::setTheme,
+                    solidity = solidity,
+                    onSolidityChange = vm::setSolidity
+                )
+            }
 
             // ── Seguridad y almacenamiento ────────────────────────────
             if (me != null) item {

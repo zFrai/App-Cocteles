@@ -24,6 +24,20 @@ class SettingsStore(context: Context) {
         prefs.edit().putBoolean(KEY_NOTIF_ASKED, true).apply()
     }
 
+    /**
+     * Posición del control de "Solidez" de los temas: 0 = superficies lo más transparentes,
+     * 1 = sólidas (por defecto).
+     */
+    private val _solidity = MutableStateFlow(prefs.getFloat(KEY_SOLIDITY, 1f).coerceIn(0f, 1f))
+    val solidity: StateFlow<Float> = _solidity.asStateFlow()
+
+    /** Cambia la solidez al momento; [persist] = false mientras se arrastra el control. */
+    fun setSolidity(value: Float, persist: Boolean = true) {
+        val v = value.coerceIn(0f, 1f)
+        _solidity.value = v
+        if (persist) prefs.edit().putFloat(KEY_SOLIDITY, v).apply()
+    }
+
     fun setTheme(theme: AppTheme) {
         prefs.edit().putString(KEY_THEME, theme.name).apply()
         _theme.value = theme
@@ -56,5 +70,6 @@ class SettingsStore(context: Context) {
         const val KEY_GUEST = "guest_mode"
         const val KEY_NOTIF_ASKED = "notifications_asked"
         const val KEY_CLIENT_VIEW = "client_view"
+        const val KEY_SOLIDITY = "surface_solidity"
     }
 }

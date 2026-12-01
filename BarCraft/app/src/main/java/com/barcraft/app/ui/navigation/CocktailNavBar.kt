@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.barcraft.app.ui.components.FitText
 import com.barcraft.app.ui.effects.neonBorder
+import com.barcraft.app.ui.theme.LocalSurfaceAlpha
 
 /** Alto de la barra de botones (sin contar la barra de navegación del sistema). */
 val CocktailNavBarHeight = 76.dp
@@ -69,7 +70,9 @@ fun CocktailNavBar(
 private fun CocktailTab(label: String, tab: TopDestination, selected: Boolean, diameter: Float, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val background by animateColorAsState(
-        if (selected) scheme.primaryContainer else scheme.surfaceContainerHighest.copy(alpha = 0.88f),
+        // surfaceContainerHighest ya trae la transparencia del control de solidez.
+        if (selected) scheme.primaryContainer.copy(alpha = LocalSurfaceAlpha.current)
+        else scheme.surfaceContainerHighest.copy(alpha = scheme.surfaceContainerHighest.alpha * 0.88f),
         label = "tabBackground"
     )
     val content by animateColorAsState(

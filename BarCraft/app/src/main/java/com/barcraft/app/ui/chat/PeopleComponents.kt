@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.barcraft.app.model.FollowState
 import com.barcraft.app.ui.components.RoleBadge
 import com.barcraft.app.ui.components.UserAvatar
+import com.barcraft.app.ui.theme.solidMenuColor
 
 /** Fila de una persona con sus acciones (seguir, solicitudes, favorito, bloqueo, chat). */
 @Composable
@@ -101,7 +102,7 @@ fun PersonRow(
                 }
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.chat_more_options)) }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = MaterialTheme.colorScheme.solidMenuColor) {
                         if (person.canChat) DropdownMenuItem(
                             text = { FitText(stringResource(R.string.person_send_message)) },
                             leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Chat, null) },
