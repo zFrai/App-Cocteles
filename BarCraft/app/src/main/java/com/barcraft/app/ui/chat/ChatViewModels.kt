@@ -216,9 +216,14 @@ class ChatRoomViewModel(
 ) : ViewModel() {
 
     private val chat = container.chatRepository
+    private val friends = container.friendsRepository
 
     val room: StateFlow<ChatRoom?> =
         chat.observeRoom(roomId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Mis ajustes privados: silenciados, restringidos, bloqueados y apodos. */
+    val settings: StateFlow<PrivateSettings> =
+        friends.observeSettings(me.uid).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PrivateSettings())
 
     val messages: StateFlow<List<ChatMessage>?> =
         chat.observeMessages(roomId).map<List<ChatMessage>, List<ChatMessage>?> { it }
@@ -299,6 +304,59 @@ class ChatRoomViewModel(
             container.reportRepository.report(me, otherId, r.otherName(me.uid), roomId, reason, details, message)
             _errors.emit(Txt.get(R.string.msg_report_sent))
         }
+
+    // ── Menú de la conversación: silenciar, restringir, bloquear y apodo ──
+    /** La otra persona de la conversación (uid y nombre real), o null si la sala aún no ha cargado. */
+    private fun other(): Pair<String, String>? {
+        val r = room.value ?: return null
+        val uid = r.otherId(me.uid)
+        return if (uid == me.uid) null else uid to r.otherName(me.uid)
+    }
+
+    private fun shownName(uid: String, name: String) = settings.value.displayName(uid, name)
+
+    fun setMuted(muted: Boolean) {
+        val (uid, name) = other() ?: return
+        launchSafely(_errors, Txt.get(R.string.msg_action_failed)) {
+            friends.setMuted(me.uid, uid, muted)
+            _errors.emit(Txt.get(if (muted) R.string.msg_chat_muted else R.string.msg_chat_unmuted, shownName(uid, name)))
+        }
+    }
+
+    fun setRestricted(restricted: Boolean) {
+        val (uid, name) = other() ?: return
+        launchSafely(_errors, Txt.get(R.string.msg_action_failed)) {
+            friends.setRestricted(me.uid, uid, restricted)
+            _errors.emit(
+                Txt.get(if (restricted) R.string.msg_chat_restricted else R.string.msg_chat_unrestricted, shownName(uid, name))
+            )
+        }
+    }
+
+    fun block() {
+        val (uid, name) = other() ?: return
+        launchSafely(_errors, Txt.get(R.string.msg_block_failed)) {
+            friends.block(me.uid, uid)
+            _errors.emit(Txt.get(R.string.msg_blocked, shownName(uid, name)))
+        }
+    }
+
+    fun unblock() {
+        val (uid, name) = other() ?: return
+        launchSafely(_errors, Txt.get(R.string.msg_unblock_failed)) {
+            friends.unblock(me.uid, uid)
+            _errors.emit(Txt.get(R.string.msg_unblocked, shownName(uid, name)))
+        }
+    }
+
+    /** Apodo privado: solo lo veo yo. Vacío = quitarlo. */
+    fun setNickname(nickname: String) {
+        val (uid, _) = other() ?: return
+        launchSafely(_errors, Txt.get(R.string.msg_nickname_failed)) {
+            friends.setNickname(me.uid, uid, nickname)
+            _errors.emit(Txt.get(if (nickname.isBlank()) R.string.msg_nickname_removed else R.string.msg_nickname_saved))
+        }
+    }
 
     fun saveToGallery(mediaId: String) = viewModelScope.launch {
         _errors.emit(if (container.mediaRepository.saveToGallery(mediaId)) Txt.get(R.string.msg_photo_saved) else Txt.get(R.string.msg_photo_save_failed))

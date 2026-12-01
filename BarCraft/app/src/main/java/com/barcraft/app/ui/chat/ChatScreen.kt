@@ -29,7 +29,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -45,9 +46,8 @@ import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Gif
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -67,6 +67,7 @@ import androidx.compose.runtime.DisposableEffect
 import com.barcraft.app.notifications.NotificationRoute
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -122,6 +123,7 @@ fun ChatScreen(
         onDispose { if (NotificationRoute.openRoomId == roomId) NotificationRoute.openRoomId = null }
     }
     val room by vm.room.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
     val messages by vm.messages.collectAsStateWithLifecycle()
     val uploading by vm.uploading.collectAsStateWithLifecycle()
     val recording by vm.recording.collectAsStateWithLifecycle()
@@ -133,6 +135,14 @@ fun ChatScreen(
     var giphyOpen by remember { mutableStateOf(false) }
     val giphyConfigured = appContainer().giphyRepository.isConfigured
     var menuOpen by remember { mutableStateOf(false) }
+    /** Buscar en el chat: null = sin buscar; si no, el texto buscado. */
+    var search by rememberSaveable { mutableStateOf<String?>(null) }
+    /** Resultado marcado (0 = el más reciente). */
+    var searchPos by rememberSaveable { mutableIntStateOf(0) }
+    var nicknameOpen by remember { mutableStateOf(false) }
+    var confirmRestrict by remember { mutableStateOf(false) }
+    var confirmBlock by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
     /** Denuncia en curso: null = cerrada. El mensaje dentro es opcional (denuncia de la persona en general). */
     var reporting by remember { mutableStateOf<ReportDraft?>(null) }
 
@@ -147,8 +157,24 @@ fun ChatScreen(
     val canSaveRecipes = LocalAppSession.current.canCreateRecipes
 
     val r = room
-    val otherName = r?.otherName(me.uid).orEmpty()
+    val otherUid = r?.otherId(me.uid)
+    val realName = r?.otherName(me.uid).orEmpty()
+    // El apodo (privado, solo lo veo yo) sustituye al nombre en toda la conversación.
+    val nickname = otherUid?.let { settings.nicknames[it] }.orEmpty()
+    val otherName = if (otherUid != null) settings.displayName(otherUid, realName) else realName
     val blocked = r?.isBlocked == true
+    val blockedByMe = r?.blockedBy?.contains(me.uid) == true || (otherUid != null && otherUid in settings.blocked)
+    val muted = otherUid != null && otherUid in settings.muted
+    val restricted = otherUid != null && otherUid in settings.restricted
+
+    // Resultados de la búsqueda, como posiciones en la lista invertida (0 = el mensaje más reciente).
+    val reversed = messages?.asReversed().orEmpty()
+    val matches = remember(messages, search) { search?.let { searchMatches(reversed, it) }.orEmpty() }
+    val highlightedId = matches.getOrNull(searchPos)?.let { reversed[it].id }
+    LaunchedEffect(search) { searchPos = 0 }
+    LaunchedEffect(highlightedId) {
+        matches.getOrNull(searchPos)?.let { listState.animateScrollToItem(it) }
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -156,27 +182,61 @@ fun ChatScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    val other = r?.otherId(me.uid)
-                    Row(
+                    if (search != null) {
+                        ChatSearchField(search.orEmpty()) { search = it }
+                    } else Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = if (other != null && onOpenProfile != null) Modifier.clickable { onOpenProfile(other) } else Modifier
+                        modifier = if (otherUid != null && onOpenProfile != null) Modifier.clickable { onOpenProfile(otherUid) } else Modifier
                     ) {
-                        UserAvatar(otherName.ifBlank { "?" }, size = 36.dp, uid = r?.otherId(me.uid))
+                        UserAvatar(realName.ifBlank { "?" }, size = 36.dp, uid = otherUid)
                         Spacer(Modifier.width(12.dp))
-                        FitText(otherName)
-                    }
-                },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } },
-                actions = {
-                    if (r != null) Box {
-                        IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.chat_more_options)) }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(
-                                text = { FitText(stringResource(R.string.chat_report_user, otherName)) },
-                                leadingIcon = { Icon(Icons.Outlined.Flag, null, tint = MaterialTheme.colorScheme.error) },
-                                onClick = { menuOpen = false; reporting = ReportDraft(message = null) }
+                        Column(Modifier.weight(1f, fill = false)) {
+                            FitText(otherName)
+                            // Con apodo, debajo va el nombre real en pequeño.
+                            if (nickname.isNotBlank()) FitText(realName, style = MaterialTheme.typography.labelSmall)
+                        }
+                        if (muted) {
+                            Spacer(Modifier.width(6.dp))
+                            Icon(
+                                Icons.Outlined.NotificationsOff, stringResource(R.string.chat_muted_icon),
+                                modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                    }
+                },
+                navigationIcon = {
+                    if (search != null) IconButton(onClick = { search = null }) {
+                        Icon(Icons.Filled.Close, stringResource(R.string.chat_search_close))
+                    } else IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) }
+                },
+                actions = {
+                    if (search != null) {
+                        ChatSearchActions(
+                            total = matches.size, current = searchPos, hasQuery = search.orEmpty().isNotBlank(),
+                            onOlder = { searchPos++ }, onNewer = { searchPos-- }
+                        )
+                    } else if (r != null) Box {
+                        IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.chat_more_options)) }
+                        ChatOptionsMenu(
+                            expanded = menuOpen,
+                            onDismiss = { menuOpen = false },
+                            canOpenProfile = onOpenProfile != null && otherUid != null,
+                            hasNickname = nickname.isNotBlank(),
+                            muted = muted,
+                            restricted = restricted,
+                            blockedByMe = blockedByMe,
+                            onAction = { action ->
+                                when (action) {
+                                    ChatMenuAction.PROFILE -> if (otherUid != null) onOpenProfile?.invoke(otherUid)
+                                    ChatMenuAction.SEARCH -> search = ""
+                                    ChatMenuAction.NICKNAME -> nicknameOpen = true
+                                    ChatMenuAction.MUTE -> vm.setMuted(!muted)
+                                    ChatMenuAction.RESTRICT -> if (restricted) vm.setRestricted(false) else confirmRestrict = true
+                                    ChatMenuAction.REPORT -> reporting = ReportDraft(message = null)
+                                    ChatMenuAction.BLOCK -> if (blockedByMe) vm.unblock() else confirmBlock = true
+                                }
+                            }
+                        )
                     }
                 }
             )
@@ -190,7 +250,7 @@ fun ChatScreen(
                             Icon(Icons.Outlined.Block, null, tint = MaterialTheme.colorScheme.error)
                             Spacer(Modifier.width(12.dp))
                             Text(
-                                if (r?.blockedBy?.contains(me.uid) == true) stringResource(R.string.chat_you_blocked, otherName)
+                                if (blockedByMe) stringResource(R.string.chat_you_blocked, otherName)
                                 else stringResource(R.string.chat_cannot_send),
                                 style = MaterialTheme.typography.bodyMedium
                             )
@@ -241,13 +301,15 @@ fun ChatScreen(
             )
             else -> LazyColumn(
                 Modifier.fillMaxSize().padding(padding),
+                state = listState,
                 reverseLayout = true,
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                items(list.asReversed(), key = { it.id }) { msg ->
+                itemsIndexed(reversed, key = { _, m -> m.id }) { _, msg ->
                     MessageItem(
                         message = msg,
+                        highlighted = msg.id == highlightedId,
                         mine = msg.senderId == me.uid,
                         myUid = me.uid,
                         onLongPress = { selected = msg },
@@ -300,14 +362,41 @@ fun ChatScreen(
 
     reporting?.let { draft ->
         ReportDialog(
-            title = if (draft.message != null) stringResource(R.string.chat_report_message) else stringResource(R.string.chat_report_user, otherName),
-            reportedName = otherName,
+            title = if (draft.message != null) stringResource(R.string.chat_report_message) else stringResource(R.string.chat_report_user, realName),
+            reportedName = realName,
             quoted = draft.message?.preview,
             onDismiss = { reporting = null },
             onSend = { reason, details ->
                 vm.report(reason, details, draft.message)
                 reporting = null
             }
+        )
+    }
+
+    if (nicknameOpen && otherUid != null) {
+        NicknameDialog(
+            realName = realName,
+            current = nickname,
+            onDismiss = { nicknameOpen = false },
+            onSave = { vm.setNickname(it); nicknameOpen = false }
+        )
+    }
+    if (confirmRestrict) {
+        ConfirmChatAction(
+            title = stringResource(R.string.chat_restrict_title, otherName),
+            message = stringResource(R.string.chat_restrict_info, otherName),
+            confirm = stringResource(R.string.chat_menu_restrict),
+            onDismiss = { confirmRestrict = false },
+            onConfirm = { vm.setRestricted(true) }
+        )
+    }
+    if (confirmBlock) {
+        ConfirmChatAction(
+            title = stringResource(R.string.chat_block_title, otherName),
+            message = stringResource(R.string.chat_block_info),
+            confirm = stringResource(R.string.chat_menu_block),
+            onDismiss = { confirmBlock = false },
+            onConfirm = { vm.block() }
         )
     }
 
@@ -346,6 +435,8 @@ private fun MessageItem(
     message: ChatMessage,
     mine: Boolean,
     myUid: String,
+    /** Resultado marcado de "Buscar en el chat". */
+    highlighted: Boolean = false,
     onLongPress: () -> Unit,
     onReactionTap: (String) -> Unit,
     onOpenImage: (String) -> Unit,
@@ -353,8 +444,16 @@ private fun MessageItem(
     onSaveRecipe: (() -> Unit)? = null
 ) {
     val shape = if (mine) RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp) else RoundedCornerShape(18.dp, 18.dp, 18.dp, 4.dp)
-    val bubbleColor = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
-    val onBubble = if (mine) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+    val bubbleColor = when {
+        highlighted -> MaterialTheme.colorScheme.tertiaryContainer
+        mine -> MaterialTheme.colorScheme.primaryContainer
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val onBubble = when {
+        highlighted -> MaterialTheme.colorScheme.onTertiaryContainer
+        mine -> MaterialTheme.colorScheme.onPrimaryContainer
+        else -> MaterialTheme.colorScheme.onSurface
+    }
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
         val neon = userNeon(message.senderName)
