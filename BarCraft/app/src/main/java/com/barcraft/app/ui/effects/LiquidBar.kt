@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -168,11 +169,11 @@ internal fun wrapPi(a: Float): Float {
  * y [enabled] es true. Si el móvil no tiene acelerómetro, el líquido se queda quieto con olas suaves.
  */
 @Composable
-fun rememberLiquidState(enabled: Boolean = true): LiquidState {
+fun rememberLiquidState(enabled: Boolean = true, splashDrops: Boolean = enabled): LiquidState {
     val context = LocalContext.current
     val view = LocalView.current
     val state = remember { LiquidState() }
-    state.dropsEnabled = enabled
+    state.dropsEnabled = splashDrops
 
     LifecycleResumeEffect(state, enabled) {
         val manager = if (enabled) context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager else null
@@ -301,6 +302,20 @@ fun LiquidOverlay(state: LiquidState, depth: Dp, modifier: Modifier = Modifier) 
         val volume = depth.toPx() * size.width
         val fill = (volume / (size.width * size.height)).coerceIn(0.01f, 0.95f)
         drawCocktail(state, colors, fill = fill, bobScale = depth.toPx())
+    }
+}
+
+/**
+ * Fondo de pantalla con el mismo cóctel (p. ej. detrás de los mensajes de un chat): llena la mitad
+ * de abajo, se inclina con el móvil, chapotea y bota al agitarlo. Va muy transparente para que
+ * no estorbe la lectura, y sin gotas (esas solo salen en las pestañas principales).
+ */
+@Composable
+fun LiquidBackground(modifier: Modifier = Modifier, fill: Float = 0.45f, alpha: Float = 0.35f) {
+    val state = rememberLiquidState(enabled = true, splashDrops = false)
+    val colors = cocktailColors()
+    Canvas(modifier.clipToBounds().graphicsLayer { this.alpha = alpha }) {
+        drawCocktail(state, colors, fill = fill, bobScale = size.height * 0.15f)
     }
 }
 

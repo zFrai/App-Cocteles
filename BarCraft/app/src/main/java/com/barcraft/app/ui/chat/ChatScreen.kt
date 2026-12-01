@@ -89,6 +89,7 @@ import com.barcraft.app.model.MessageType
 import com.barcraft.app.model.REACTION_EMOJIS
 import com.barcraft.app.model.ReportReason
 import com.barcraft.app.ui.components.AudioPlayer
+import com.barcraft.app.ui.effects.LiquidBackground
 import com.barcraft.app.ui.effects.neonBorder
 import com.barcraft.app.ui.effects.rememberNeonIgnition
 import com.barcraft.app.ui.effects.userNeon
@@ -292,6 +293,8 @@ fun ChatScreen(
         }
     ) { padding ->
         val list = messages
+        // Fondo: el mismo cóctel de la barra, que se mueve al inclinar o agitar el móvil.
+        LiquidBackground(Modifier.fillMaxSize().padding(padding))
         when {
             list == null -> LoadingBox(Modifier.padding(padding))
             list.isEmpty() -> EmptyState(
