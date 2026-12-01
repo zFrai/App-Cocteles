@@ -23,18 +23,49 @@ class EffectsTest {
     }
 
     @Test
-    fun liquido_seInclinaHaciaElMovil() {
+    fun liquido_sigueLaGravedad() {
         val liquid = LiquidState()
-        liquid.targetTilt = 0.6f
-        repeat(300) { liquid.step(1f / 60f) }
-        assertTrue("tilt=${liquid.tilt}", abs(liquid.tilt - 0.6f) < 0.05f)
+        liquid.targetAngle = 0.6f
+        repeat(400) { liquid.step(1f / 60f) }
+        assertTrue("angle=${liquid.angle}", abs(liquid.angle - 0.6f) < 0.03f)
+    }
+
+    @Test
+    fun liquido_giraPorElCaminoCorto() {
+        // De casi +π a casi -π hay solo un poco de giro, no una vuelta entera.
+        assertEquals(-0.2832f, wrapPi(3.0f - (-3.0f)), 0.001f)
+        assertEquals(0f, wrapPi(2f * Math.PI.toFloat()), 0.001f)
+    }
+
+    @Test
+    fun nivel_conservaElVolumen() {
+        val w = 1000f
+        val h = 80f
+        for (a in listOf(0f, 0.3f, 1.2f, Math.PI.toFloat() / 2f, -2f, Math.PI.toFloat())) {
+            val dx = kotlin.math.sin(a)
+            val dy = kotlin.math.cos(a)
+            val c = levelFor(w, h, dx, dy, 0.78f)
+            assertEquals("a=$a", 0.78f, submergedArea(w, h, dx, dy, c) / (w * h), 0.005f)
+        }
+        // Móvil derecho: la superficie queda al 22 % desde arriba.
+        assertEquals(17.6f, levelFor(w, h, 0f, 1f, 0.78f), 0.1f)
+    }
+
+    @Test
+    fun movilDerecho_laGravedadVaHaciaAbajoDeLaPantalla() {
+        val (gx, gy) = toScreen(0f, 9.8f, android.view.Surface.ROTATION_0)
+        assertEquals(0f, gx, 0.001f)
+        assertTrue(gy > 0f)
+        // Inclinado con el borde izquierdo abajo: el líquido va a la izquierda.
+        val (lx, _) = toScreen(9.8f, 0f, android.view.Surface.ROTATION_0)
+        assertTrue(lx < 0f)
     }
 
     @Test
     fun agitar_dejaGotas_soloSiSeVeLaBarra() {
         val visible = LiquidState()
         visible.onShake(20f)
-        assertTrue(visible.drops.size in 6..12)
+        assertTrue(visible.drops.size in 3..6)
         assertTrue(visible.slosh > 0f)
 
         val oculta = LiquidState().apply { dropsEnabled = false }
