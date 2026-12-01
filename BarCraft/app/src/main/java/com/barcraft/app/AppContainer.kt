@@ -15,6 +15,7 @@ import com.barcraft.app.repository.BarmanRequestRepository
 import com.barcraft.app.repository.ChatRepository
 import com.barcraft.app.repository.CocktailRepository
 import com.barcraft.app.repository.FavoritesRepository
+import com.barcraft.app.repository.PushTokenRepository
 import com.barcraft.app.repository.FriendsRepository
 import com.barcraft.app.repository.GiphyRepository
 import com.barcraft.app.repository.MediaRepository
@@ -79,6 +80,7 @@ class AppContainer(context: Context) {
     val recipeRatingRepository by lazy { RecipeRatingRepository(firestore) }
     val friendsRepository by lazy { FriendsRepository(firestore) }
     val favoritesRepository by lazy { FavoritesRepository(firestore) }
+    val pushTokenRepository by lazy { PushTokenRepository(firestore) }
     val mediaRepository by lazy { MediaRepository(firestore, appContext) }
     val reportRepository by lazy { ReportRepository(firestore) }
     val barmanRequestRepository by lazy { BarmanRequestRepository(firestore, mediaRepository) }
