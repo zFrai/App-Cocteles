@@ -6,6 +6,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.SystemClock
+import android.view.Surface
 import androidx.compose.foundation.Canvas
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -30,11 +31,14 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -44,16 +48,21 @@ import kotlin.random.Random
 @Immutable
 class LiquidDrop(val x: Float, val y: Float, val radiusDp: Float, val seed: Int, val born: Long)
 
-private const val DROP_LIFE_MS = 2600L
+private const val DROP_LIFE_MS = 1800L
 
 /**
- * Estado del líquido de la barra inferior: inclinación (con un muelle, para que "chapotee"
- * al moverse), energía del oleaje y gotas salpicadas. Lo alimenta el acelerómetro.
+ * Estado del líquido de la barra inferior, con física de líquido:
+ * - [angle] es hacia dónde cae la gravedad *en la pantalla* (0 = hacia abajo, π/2 = hacia la
+ *   derecha). La superficie siempre queda perpendicular a la gravedad, así que si giras el móvil
+ *   el líquido se queda abajo de verdad (respecto al suelo) y se acumula en la esquina más baja.
+ * - Sigue a la gravedad con un muelle poco amortiguado: al girar se pasa un poco y vuelve (chapoteo).
+ * - Al mover el móvil de lado, la inercia empuja el líquido hacia el lado contrario.
+ * - Al agitarlo, oleaje fuerte y gotas salpicadas por la pantalla.
  */
 @Stable
 class LiquidState {
-    /** Inclinación actual de la superficie: -1 (sube a la derecha) .. 1 (sube a la izquierda). */
-    var tilt by mutableFloatStateOf(0f)
+    /** Dirección actual de la gravedad en la pantalla, en radianes (0 = abajo). */
+    var angle by mutableFloatStateOf(0f)
         private set
 
     /** Energía del oleaje, 0 (en calma) .. 1 (recién agitado). */
@@ -62,6 +71,10 @@ class LiquidState {
 
     /** Fase de las olas y burbujas (avanza más rápido cuanto más agitado). */
     var phase by mutableFloatStateOf(0f)
+        private set
+
+    /** Bote del líquido a lo largo de la gravedad, en fracción de la altura de la barra (negativo = sube). */
+    var bob by mutableFloatStateOf(0f)
         private set
 
     /** Reloj de las gotas (ms desde el arranque). */
@@ -73,13 +86,25 @@ class LiquidState {
     /** Si es false (no se ve la barra) no se salpican gotas nuevas. */
     var dropsEnabled = true
 
-    internal var targetTilt = 0f
+    /** Hacia dónde cae la gravedad según el acelerómetro (radianes, 0 = abajo). */
+    internal var targetAngle = 0f
     private var velocity = 0f
+    private var bobVelocity = 0f
     private var lastShake = -100_000L
     private var lastSplash = -100_000L
 
     internal val isCalm: Boolean
-        get() = abs(velocity) < 0.01f && abs(targetTilt - tilt) < 0.01f && slosh < 0.02f && drops.isEmpty()
+        get() = abs(velocity) < 0.01f && abs(wrapPi(targetAngle - angle)) < 0.005f && slosh < 0.02f &&
+            abs(bob) < 0.002f && abs(bobVelocity) < 0.01f && drops.isEmpty()
+
+    /**
+     * Inercia al mover el móvil ([lateral] a lo largo de la superficie y [vertical] a lo largo de la
+     * gravedad, en m/s²): el líquido se queda atrás, así que chapotea hacia el lado contrario y bota.
+     */
+    internal fun push(lateral: Float, vertical: Float = 0f) {
+        velocity += lateral * 0.012f
+        bobVelocity += vertical * 0.01f
+    }
 
     /** Llamado con cada sacudida fuerte detectada. [strength] en m/s² por encima de la gravedad. */
     internal fun onShake(strength: Float) {
@@ -87,15 +112,18 @@ class LiquidState {
         if (now - lastShake < 120) return
         lastShake = now
         val push = (strength / 20f).coerceIn(0.3f, 1.5f)
-        velocity += if (Random.nextBoolean()) 4f * push else -4f * push
-        slosh = (slosh + 0.45f * push).coerceAtMost(1f)
-        if (dropsEnabled && now - lastSplash > 650) {
+        velocity += if (Random.nextBoolean()) 5f * push else -5f * push
+        // Bota con el móvil: salta contra la gravedad y cae.
+        bobVelocity -= (1.5f + Random.nextFloat()) * push
+        slosh = (slosh + 0.5f * push).coerceAtMost(1f)
+        // Pocas gotas, pequeñas y con pausa entre salpicaduras: que se note sin molestar.
+        if (dropsEnabled && now - lastSplash > 1_500) {
             lastSplash = now
-            repeat(Random.nextInt(6, 13)) {
+            repeat(Random.nextInt(3, 7)) {
                 drops += LiquidDrop(
                     x = Random.nextFloat() * 0.92f + 0.04f,
                     y = Random.nextFloat() * 0.8f + 0.05f,
-                    radiusDp = 5f + Random.nextFloat() * 13f,
+                    radiusDp = 4f + Random.nextFloat() * 8f,
                     seed = Random.nextInt(),
                     born = now
                 )
@@ -105,11 +133,15 @@ class LiquidState {
 
     /** Un paso de la física. [dt] en segundos. */
     internal fun step(dt: Float) {
-        // Muelle poco amortiguado: la superficie se pasa un poco y vuelve, como un líquido.
-        val accel = (targetTilt - tilt) * 38f - velocity * 5f
-        velocity += accel * dt
-        tilt = (tilt + velocity * dt).coerceIn(-1.4f, 1.4f)
-        slosh = (slosh * exp(-dt * 1.1f) + abs(velocity) * 0.015f).coerceIn(0f, 1f)
+        // Muelle poco amortiguado hacia la gravedad real: se pasa un poco y vuelve, como un líquido.
+        val accel = wrapPi(targetAngle - angle) * 30f - velocity * 3.5f
+        velocity = (velocity + accel * dt).coerceIn(-12f, 12f)
+        angle = wrapPi(angle + velocity * dt)
+        // Muelle del bote: sube, cae y rebota un par de veces.
+        val bobAccel = -bob * 70f - bobVelocity * 4.5f
+        bobVelocity = (bobVelocity + bobAccel * dt).coerceIn(-6f, 6f)
+        bob = (bob + bobVelocity * dt).coerceIn(-0.7f, 0.5f)
+        slosh = (slosh * exp(-dt * 1.0f) + abs(velocity) * 0.02f * dt * 60f * 0.25f).coerceIn(0f, 1f)
         phase = (phase + dt * (1.1f + slosh * 7f)) % 1000f
         val now = SystemClock.uptimeMillis()
         clock = now
@@ -120,6 +152,15 @@ class LiquidState {
     }
 }
 
+/** Lleva un ángulo al rango -π..π (para girar siempre por el camino corto). */
+internal fun wrapPi(a: Float): Float {
+    val twoPi = 2f * PI.toFloat()
+    var r = a % twoPi
+    if (r > PI.toFloat()) r -= twoPi
+    if (r < -PI.toFloat()) r += twoPi
+    return r
+}
+
 /**
  * Crea el estado del líquido y lo conecta al acelerómetro mientras la app está en primer plano
  * y [enabled] es true. Si el móvil no tiene acelerómetro, el líquido se queda quieto con olas suaves.
@@ -127,6 +168,7 @@ class LiquidState {
 @Composable
 fun rememberLiquidState(enabled: Boolean = true): LiquidState {
     val context = LocalContext.current
+    val view = LocalView.current
     val state = remember { LiquidState() }
     state.dropsEnabled = enabled
 
@@ -145,10 +187,18 @@ fun rememberLiquidState(enabled: Boolean = true): LiquidState {
                 }
                 // Filtro paso bajo: separa la gravedad (inclinación) de los golpes (sacudidas).
                 for (i in 0..2) gravity[i] = gravity[i] * 0.85f + v[i] * 0.15f
-                state.targetTilt = (gravity[0] / SensorManager.GRAVITY_EARTH).coerceIn(-1f, 1f)
+                val rotation = view.display?.rotation ?: Surface.ROTATION_0
+                val (gx, gy) = toScreen(gravity[0], gravity[1], rotation)
+                // Solo si el móvil no está plano: tumbado en la mesa, el líquido se queda como estaba.
+                if (sqrt(gx * gx + gy * gy) > 1.5f) state.targetAngle = atan2(gx, gy)
+
                 val lx = v[0] - gravity[0]
                 val ly = v[1] - gravity[1]
                 val lz = v[2] - gravity[2]
+                val (sx, sy) = toScreen(lx, ly, rotation)
+                // Inercia: componente de la aceleración a lo largo de la superficie.
+                val a = state.angle
+                state.push(lateral = sx * cos(a) - sy * sin(a), vertical = sx * sin(a) + sy * cos(a))
                 val linear = sqrt(lx * lx + ly * ly + lz * lz)
                 if (linear > 13f) state.onShake(linear)
             }
@@ -171,6 +221,23 @@ fun rememberLiquidState(enabled: Boolean = true): LiquidState {
         }
     }
     return state
+}
+
+/**
+ * Pasa un vector del acelerómetro (ejes del móvil: x a la derecha, y hacia arriba) a ejes de la
+ * pantalla tal y como se ve (x a la derecha, y hacia abajo), teniendo en cuenta si la app está
+ * girada. Devuelve la dirección hacia la que "cae" ese vector en la pantalla.
+ */
+internal fun toScreen(ax: Float, ay: Float, rotation: Int): Pair<Float, Float> {
+    // Primero se reorienta al giro de la pantalla...
+    val (x, y) = when (rotation) {
+        Surface.ROTATION_90 -> -ay to ax
+        Surface.ROTATION_180 -> -ax to -ay
+        Surface.ROTATION_270 -> ay to -ax
+        else -> ax to ay
+    }
+    // ...y el acelerómetro marca lo contrario de la gravedad: la gravedad va hacia (-x, +y) en pantalla.
+    return -x to y
 }
 
 /** Colores del cóctel según el tema: más intensos y brillantes en oscuro, más suaves en claro. */
@@ -219,59 +286,126 @@ fun LiquidBarBackground(state: LiquidState, modifier: Modifier = Modifier) {
     }
 }
 
+/** Fracción de la barra llena de cóctel. */
+private const val FILL = 0.78f
+
 private fun DrawScope.drawCocktail(state: LiquidState, colors: CocktailColors) {
     val w = size.width
     val h = size.height
     if (w <= 0f || h <= 0f) return
-    val level = h * 0.22f
-    val tilt = state.tilt
+    val a = state.angle
     val phase = state.phase
     val slosh = state.slosh
-    val amp = 2.dp.toPx() + slosh * 9.dp.toPx()
-    val lean = h * 0.32f
+    // Gravedad en pantalla (d) y dirección de la superficie (t), perpendicular.
+    val dx = sin(a)
+    val dy = cos(a)
+    val tx = dy
+    val ty = -dx
 
-    val steps = 32
+    // Nivel: la superficie es perpendicular a la gravedad y el volumen se conserva, así que al
+    // girar el líquido se acumula en la esquina de abajo.
+    val c = levelFor(w, h, dx, dy, FILL)
+    val cx = w / 2f
+    val cy = h / 2f
+    val k = c - (cx * dx + cy * dy)
+    // El bote desplaza la superficie a lo largo de la gravedad.
+    val k2 = k + state.bob * h
+    val q0 = Offset(cx + k2 * dx, cy + k2 * dy)
+    val down = Offset(dx, dy)
+    val along = Offset(tx, ty)
+    val reach = sqrt(w * w + h * h)
+    val deepest = maxOf(0f, w * dx, h * dy, w * dx + h * dy)
+    val span = (deepest - c - state.bob * h).coerceAtLeast(1f)
+
+    val amp = 1.5.dp.toPx() + slosh * 12.dp.toPx()
+    val steps = 96
     val surface = Path()
     val body = Path()
-    var minY = h
     for (i in 0..steps) {
-        val u = i / steps.toFloat()
+        val s = -reach + 2f * reach * i / steps
+        val u = s / w
         val wave = sin(u * 2f * PI.toFloat() * 1.4f + phase * 2.2f) * amp +
             sin(u * 2f * PI.toFloat() * 3.1f - phase * 3.1f) * amp * 0.45f
-        val y = (level - tilt * (0.5f - u) * lean * 2f + wave).coerceIn(0f, h)
-        if (y < minY) minY = y
-        val x = u * w
+        // Las olas suben "hacia arriba" de verdad (contra la gravedad).
+        val p = q0 + along * s - down * wave
         if (i == 0) {
-            surface.moveTo(x, y)
-            body.moveTo(0f, h)
-            body.lineTo(x, y)
+            surface.moveTo(p.x, p.y)
+            body.moveTo(p.x, p.y)
         } else {
-            surface.lineTo(x, y)
-            body.lineTo(x, y)
+            surface.lineTo(p.x, p.y)
+            body.lineTo(p.x, p.y)
         }
     }
-    body.lineTo(w, h)
+    val far = q0 + down * (reach * 2f)
+    body.lineTo((far + along * reach).x, (far + along * reach).y)
+    body.lineTo((far - along * reach).x, (far - along * reach).y)
     body.close()
 
-    drawPath(body, Brush.verticalGradient(listOf(colors.top, colors.bottom), startY = minY, endY = h))
+    drawPath(body, Brush.linearGradient(listOf(colors.top, colors.bottom), start = q0, end = q0 + down * span))
 
-    // Burbujas que suben (más rápido cuanto más agitado).
+    // Burbujas que suben contra la gravedad (más rápido cuanto más agitado).
     for (i in 0 until 9) {
         val seed = (i * 0.6180339f) % 1f
         val speed = 0.18f + seed * 0.22f
         val progress = (phase * speed + seed * 3f) % 1f
-        val x = w * ((seed * 0.9f + 0.05f) + sin(phase * 1.7f + i) * 0.006f)
-        val y = h - progress * (h - level * 0.8f)
-        val surfaceAtX = level - tilt * (0.5f - x / w) * lean * 2f
-        if (y > surfaceAtX + 3.dp.toPx()) {
-            val r = (1.5f + (i % 3)) * 1.dp.toPx() * 0.8f
-            drawCircle(colors.foam, radius = r, center = Offset(x, y), alpha = 0.35f + 0.25f * (1f - progress))
-        }
+        val depth = (1f - progress) * span
+        if (depth < 3.dp.toPx()) continue
+        val s = (seed - 0.5f) * w * 0.9f + sin(phase * 1.7f + i) * 3.dp.toPx()
+        val p = q0 + along * s + down * depth
+        if (p.x < 0f || p.x > w || p.y < 0f || p.y > h) continue
+        val r = (1.5f + (i % 3)) * 1.dp.toPx() * 0.8f
+        drawCircle(colors.foam, radius = r, center = p, alpha = 0.35f + 0.25f * (1f - progress))
     }
 
     // Línea de espuma brillante en la superficie, con halo neón.
     drawPath(surface, colors.rim, alpha = 0.35f, style = Stroke(width = 10.dp.toPx()))
     drawPath(surface, colors.foam, style = Stroke(width = 3.dp.toPx()))
+}
+
+/**
+ * Busca la "profundidad" c de la superficie (puntos p con p·d ≥ c están bajo el líquido) para
+ * que el líquido ocupe [fill] del rectángulo w×h. d = (dx, dy) es la gravedad, de módulo 1.
+ */
+internal fun levelFor(w: Float, h: Float, dx: Float, dy: Float, fill: Float): Float {
+    val proj = floatArrayOf(0f, w * dx, h * dy, w * dx + h * dy)
+    var lo = proj.min()
+    var hi = proj.max()
+    val target = w * h * fill
+    repeat(28) {
+        val mid = (lo + hi) / 2f
+        // Más profundidad de corte = menos líquido.
+        if (submergedArea(w, h, dx, dy, mid) > target) lo = mid else hi = mid
+    }
+    return (lo + hi) / 2f
+}
+
+/** Área del rectángulo w×h con p·d ≥ c (recorte de Sutherland–Hodgman y fórmula del lazo). */
+internal fun submergedArea(w: Float, h: Float, dx: Float, dy: Float, c: Float): Float {
+    val xs = floatArrayOf(0f, w, w, 0f)
+    val ys = floatArrayOf(0f, 0f, h, h)
+    val ox = FloatArray(8)
+    val oy = FloatArray(8)
+    var n = 0
+    for (i in 0 until 4) {
+        val j = (i + 1) % 4
+        val di = xs[i] * dx + ys[i] * dy - c
+        val dj = xs[j] * dx + ys[j] * dy - c
+        if (di >= 0f) {
+            ox[n] = xs[i]; oy[n] = ys[i]; n++
+        }
+        if ((di >= 0f) != (dj >= 0f)) {
+            val t = di / (di - dj)
+            ox[n] = xs[i] + (xs[j] - xs[i]) * t
+            oy[n] = ys[i] + (ys[j] - ys[i]) * t
+            n++
+        }
+    }
+    var area = 0f
+    for (i in 0 until n) {
+        val j = (i + 1) % n
+        area += ox[i] * oy[j] - ox[j] * oy[i]
+    }
+    return abs(area) / 2f
 }
 
 /**
@@ -287,7 +421,7 @@ fun Modifier.liquidDrops(state: LiquidState, colors: CocktailColors): Modifier =
         // Aparece de golpe (salpicadura) y se desvanece al final.
         val pop = (age / 0.08f).coerceAtMost(1f)
         val fade = if (age < 0.6f) 1f else 1f - (age - 0.6f) / 0.4f
-        val alpha = pop * fade
+        val alpha = pop * fade * 0.7f // semitransparentes: se ven sin tapar nada
         if (alpha <= 0f) return@forEach
         val r = d.radiusDp.dp.toPx() * (0.6f + 0.4f * pop)
         val slide = age * age * 26.dp.toPx() * (d.radiusDp / 18f)
@@ -315,7 +449,7 @@ fun Modifier.liquidDrops(state: LiquidState, colors: CocktailColors): Modifier =
             drawCircle(
                 tint,
                 radius = sr,
-                center = c + Offset(kotlin.math.cos(ang) * dist, sin(ang) * dist),
+                center = c + Offset(cos(ang) * dist, sin(ang) * dist),
                 alpha = 0.55f * alpha
             )
         }
