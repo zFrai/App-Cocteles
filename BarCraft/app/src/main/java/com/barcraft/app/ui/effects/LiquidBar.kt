@@ -308,10 +308,10 @@ fun LiquidOverlay(state: LiquidState, depth: Dp, modifier: Modifier = Modifier) 
 /**
  * Fondo de pantalla con el mismo cóctel (p. ej. detrás de los mensajes de un chat): llena la mitad
  * de abajo, se inclina con el móvil, chapotea y bota al agitarlo. Va muy transparente para que
- * no estorbe la lectura, y sin gotas (esas solo salen en las pestañas principales).
+ * no estorbe la lectura (60 %), y sin gotas (esas solo salen en las pestañas principales).
  */
 @Composable
-fun LiquidBackground(modifier: Modifier = Modifier, fill: Float = 0.45f, alpha: Float = 0.35f) {
+fun LiquidBackground(modifier: Modifier = Modifier, fill: Float = 0.5f, alpha: Float = 0.6f) {
     val state = rememberLiquidState(enabled = true, splashDrops = false)
     val colors = cocktailColors()
     Canvas(modifier.clipToBounds().graphicsLayer { this.alpha = alpha }) {
