@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.barcraft.app.AppContainer
 import com.barcraft.app.R
+import com.barcraft.app.model.Follow
 import com.barcraft.app.model.NotificationPrefs
 import com.barcraft.app.model.ProfileLinks
 import com.barcraft.app.model.UserProfile
@@ -17,6 +18,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 class ProfileViewModel(private val container: AppContainer) : ViewModel() {
@@ -27,6 +30,27 @@ class ProfileViewModel(private val container: AppContainer) : ViewModel() {
     val messages: SharedFlow<String> = _messages
 
     fun setTheme(theme: AppTheme) = container.settings.setTheme(theme)
+
+    /** Control de solidez de los temas (0 = transparente, 1 = sólido). */
+    val solidity: StateFlow<Float> = container.settings.solidity
+
+    fun setSolidity(value: Float, persist: Boolean) = container.settings.setSolidity(value, persist)
+
+    val solidityEnabled: StateFlow<Boolean> = container.settings.solidityEnabled
+
+    fun setSolidityEnabled(enabled: Boolean) = container.settings.setSolidityEnabled(enabled)
+
+    /** "Perfil dinámico" (animaciones en la Vista Barman). */
+    val dynamicProfile: StateFlow<Boolean> = container.settings.dynamicProfile
+
+    fun setDynamicProfile(enabled: Boolean) = container.settings.setDynamicProfile(enabled)
+
+    /** Publicaciones, seguidores y seguidos del usuario, para los contadores de la cabecera. */
+    fun stats(uid: String): Flow<ProfileStats> = combine(
+        container.socialRepository.observeByAuthor(uid),
+        container.friendsRepository.observeFollowers(uid),
+        container.friendsRepository.observeFollowing(uid)
+    ) { posts, followers, following -> profileStatsOf(posts.size, followers, following) }.catch { emit(ProfileStats()) }
 
     /** Barman o Admin: ver la app como Cliente (#123). */
     fun setClientView(enabled: Boolean) = container.settings.setClientView(enabled)
@@ -152,3 +176,12 @@ class ProfileViewModel(private val container: AppContainer) : ViewModel() {
         onReady(container.cocktailRepository.exportJson())
     }
 }
+
+data class ProfileStats(val posts: Int = 0, val followers: Int = 0, val following: Int = 0)
+
+/** Solo cuentan los seguimientos aceptados: las solicitudes pendientes a cuentas privadas no. */
+internal fun profileStatsOf(posts: Int, followers: List<Follow>, following: List<Follow>) = ProfileStats(
+    posts = posts,
+    followers = followers.count { it.accepted },
+    following = following.count { it.accepted }
+)

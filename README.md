@@ -12,7 +12,7 @@ Recetario de coctelería para Android con su propia comunidad. Los barmans guard
 
 - [Descargar](#descargar)
 - [Funcionalidades](#funcionalidades)
-- [Animaciones (Dev-Animaciones)](#animaciones-dev-animaciones)
+- [Animaciones](#animaciones)
 - [Ramas](#ramas)
 - [Publicar una versión](#publicar-una-versión)
 - [Pantallas](#pantallas)
@@ -155,9 +155,9 @@ En la Vista Barman, las recetas compartidas se pueden **guardar en tu recetario*
 
 ---
 
-## Animaciones (Dev-Animaciones)
+## Animaciones
 
-> Están en la rama **`Dev-Animaciones`** (PRs #160, #165, #167–#173, #176 y #178) y **aún no han llegado a `Development`**. Para probarlas: `git checkout Dev-Animaciones` y compilar en Android Studio. Todo está hecho con Compose, sin librerías nuevas, en `ui/motion/` y `ui/effects/`. Los colores salen del tema elegido.
+> Llegaron a `Development` desde la rama `Dev-Animaciones` (PR #183, que reúne #160, #165, #167–#173, #176 y #178). Todo está hecho con Compose, sin librerías nuevas, en `ui/motion/` y `ui/effects/`. Los colores salen del tema elegido.
 
 ### Transiciones y "me gusta"
 - Entre pestañas, fundido rápido. Al abrir un detalle, entra deslizándose y la pantalla de atrás se aleja y se oscurece.
@@ -192,7 +192,7 @@ En la Vista Barman, las recetas compartidas se pueden **guardar en tu recetario*
 |---|---|
 | `main` | Versión estable. Solo recibe PRs desde `Development` o `hotfix/*`. |
 | `Development` | Rama de trabajo: aquí llegan las PRs de funcionalidades. El CI compila y pasa tests y lint en cada PR. |
-| `Dev-Animaciones` | Animaciones y efectos de ocio nocturno, sacada de `Development`. Se fusionará en `Development` cuando estén listas. El CI todavía no se lanza en esta rama. |
+| `Dev-Animaciones` | Animaciones y efectos de ocio nocturno. Ya fusionada en `Development` (#183); las nuevas animaciones se hacen aquí y luego se unen a `Development`. El CI no se lanza en esta rama. |
 
 ---
 
@@ -430,8 +430,8 @@ App-Cocteles/
             │   │   ├── repository/      Recetas, cuentas, seguidores, chat, comunidad, favoritos,
             │   │   │                    valoraciones, solicitudes, GIPHY, media
             │   │   ├── ui/              Pantallas Compose: auth, lock, cocktails, social, chat,
-            │   │   │                    profile, qr, admin, navigation, components y theme
-            │   │   │                    (+ motion y effects en Dev-Animaciones)
+            │   │   │                    profile, qr, admin, navigation, components, theme,
+            │   │   │                    motion y effects (animaciones)
             │   │   ├── update/          Aviso de nueva versión (GitHub Releases)
             │   │   └── utils/           Bloqueo de la app, audio, imágenes, fechas y textos
             │   └── res/                 strings.xml, colores, temas e iconos
@@ -519,11 +519,11 @@ Hecho en `Development`:
 - [x] **Perfil de otra persona:** favoritos y filtros (#119).
 - [x] **Recetas:** título y filtro de favoritos en una sola fila (#179).
 - [x] **Recetas en la nube**, también las privadas, para recuperarlas en otro móvil (#180).
+- [x] **Animaciones de ocio nocturno** (#124): neón, chispazos, cóctel líquido, tema Día y Solidez (#183).
 
 En marcha:
 
 - [ ] **Notificaciones push** con la app cerrada (#115): el código está en `Development`; falta el plan Blaze, desplegar las funciones y activar `serverPush`.
-- [ ] **Animaciones de ocio nocturno** (#124): hechas en `Dev-Animaciones`, falta fusionarlas en `Development`.
 - [ ] **Interfaz:** revisar a mano el tema claro, el oscuro y el texto grande (#112).
 
 ---
