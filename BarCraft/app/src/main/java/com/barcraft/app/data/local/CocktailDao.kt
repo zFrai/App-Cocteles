@@ -38,6 +38,10 @@ interface CocktailDao {
     @Query("UPDATE cocktails SET ownerId = :ownerId WHERE ownerId = '${AppDatabase.LEGACY_OWNER}'")
     suspend fun claimLegacy(ownerId: String): Int
 
+    /** true si alguna receta (de cualquier cuenta) ya usa ese id. Para restaurar desde la nube. */
+    @Query("SELECT EXISTS(SELECT 1 FROM cocktails WHERE id = :id)")
+    suspend fun idTaken(id: Long): Boolean
+
     @Insert
     suspend fun insertCocktail(cocktail: CocktailEntity): Long
 
@@ -68,6 +72,9 @@ interface CocktailDao {
     /** Para "Deshacer" al borrar: vuelven con sus ids originales. */
     @Insert
     suspend fun insertRatings(list: List<RatingEntity>)
+
+    @Query("DELETE FROM ratings WHERE cocktailId = :cocktailId")
+    suspend fun deleteRatings(cocktailId: Long)
 
     @Query("DELETE FROM ratings WHERE id = :ratingId")
     suspend fun deleteRating(ratingId: Long)

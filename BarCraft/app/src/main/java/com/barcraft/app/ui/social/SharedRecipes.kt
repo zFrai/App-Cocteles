@@ -263,6 +263,7 @@ fun SharedRecipeScreen(
     val stats by ratingVm.stats.collectAsStateWithLifecycle()
     val mine by ratingVm.mine.collectAsStateWithLifecycle()
     var rateDialog by rememberSaveable { mutableStateOf(false) }
+    var editDialog by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { ratingVm.messages.collect { snackbar.showSnackbar(it) } }
 
     Scaffold(
@@ -308,7 +309,8 @@ fun SharedRecipeScreen(
                     mine = mine,
                     authorName = recipe.authorName,
                     signedIn = me != null,
-                    onRate = if (RatingRules.canRate(me, authorId, alreadyRated = mine != null)) ({ rateDialog = true }) else null
+                    onRate = if (RatingRules.canRate(me, authorId, alreadyRated = mine != null)) ({ rateDialog = true }) else null,
+                    onEdit = if (RatingRules.canEdit(me, mine)) ({ editDialog = true }) else null
                 )
             }
         }
@@ -317,6 +319,13 @@ fun SharedRecipeScreen(
     if (rateDialog) RateRecipeDialog(
         onDismiss = { rateDialog = false },
         onSubmit = { stars, comment -> rateDialog = false; ratingVm.rate(stars, comment) }
+    )
+    // Editar mi valoración (#62)
+    val editing = mine
+    if (editDialog && editing != null) RateRecipeDialog(
+        editing = editing,
+        onDismiss = { editDialog = false },
+        onSubmit = { stars, comment -> editDialog = false; ratingVm.edit(stars, comment) }
     )
 }
 

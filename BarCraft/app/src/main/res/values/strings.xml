@@ -18,7 +18,7 @@
     <string name="role_admin_desc">Administro BarCraft</string>
     <!-- Visibilidad de recetas -->
     <string name="visibility_private">Privada</string>
-    <string name="visibility_private_desc">Solo tú, en este móvil</string>
+    <string name="visibility_private_desc">Solo tú (con copia en tu cuenta)</string>
     <string name="visibility_followers">Seguidores</string>
     <string name="visibility_followers_desc">Tus seguidores la ven en Comunidad</string>
     <string name="visibility_public">Pública</string>
@@ -775,11 +775,24 @@
     <string name="detail_ratings_need_account">Las valoraciones llegan desde Comunidad. Inicia sesión y comparte la receta para recibirlas.</string>
     <string name="detail_ratings_share_first">Comparte la receta como Seguidores o Pública para que la valoren. Solo tú verás quién la valoró y qué comentó.</string>
     <string name="detail_ratings_only_you">Solo tú ves estas valoraciones. Los demás solo ven la media.</string>
+    <string name="user_profile_favorites">Favoritos</string>
+    <string name="user_profile_favorites_none">Aún no tiene favoritos.</string>
+    <string name="user_profile_favorites_none_own">Ninguno de sus favoritos es receta tuya.</string>
+    <string name="favorites_sort_latest">Último añadido</string>
+    <string name="favorites_sort_own">Propio</string>
+    <string name="favorites_sort_fame">Fama</string>
     <string name="rating_yours">Tu valoración</string>
     <string name="rating_private_note">Solo %1$s verá tu valoración y tu comentario. Los demás ven la media.</string>
     <string name="rating_sign_in">Inicia sesión para valorar esta receta.</string>
     <string name="rating_none_yet">Aún sin valoraciones.</string>
-    <string name="rating_once_note">Solo puedes valorar una vez y no se puede editar.</string>
+    <string name="rating_once_note">Solo puedes valorar una vez, pero luego puedes cambiar tu valoración.</string>
+    <string name="rating_edit">Editar</string>
+    <string name="rating_edit_title">Editar valoración</string>
+    <string name="rating_edit_note">La media se actualiza con tus nuevas estrellas.</string>
+    <string name="rating_edited_on">Editada el %1$s</string>
+    <string name="msg_rating_edited">Valoración actualizada</string>
+    <string name="msg_rating_edit_failed">No se pudo actualizar la valoración</string>
+    <string name="msg_rating_gone">El autor de la receta borró tu valoración. Puedes volver a valorar.</string>
     <string name="msg_rating_sent">Valoración enviada</string>
     <string name="msg_rating_already">Ya habías valorado esta receta</string>
     <string name="msg_rating_failed">No se pudo enviar la valoración</string>

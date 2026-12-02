@@ -42,4 +42,20 @@ class RecipeRatingTest {
         assertFalse(RatingRules.canRate(null, authorId = "barman", alreadyRated = false))
         assertFalse(RatingRules.canRate(bloqueado, authorId = "barman", alreadyRated = false))
     }
+
+    @Test fun editarCambiaLaSumaPeroNoCuantasHay() {
+        val s = RatingStats().plus(6).plus(3)
+        assertEquals(RatingStats(7, 2), s.replace(oldStars = 6, newStars = 4))
+        assertEquals(3.5f, s.replace(6, 4).average)
+        assertEquals(RatingStats(), RatingStats().replace(3, 5))
+    }
+
+    @Test fun soloEditaQuienValoro() {
+        val mia = RecipeRating(voterId = "cliente", voterName = "Cliente", stars = 4, comment = "", createdAt = 1L)
+        assertTrue(RatingRules.canEdit(cliente, mia))
+        assertFalse(RatingRules.canEdit(cliente, null))
+        assertFalse(RatingRules.canEdit(barman, mia))
+        assertFalse(RatingRules.canEdit(null, mia))
+        assertFalse(RatingRules.canEdit(bloqueado, mia.copy(voterId = "bloqueado")))
+    }
 }
