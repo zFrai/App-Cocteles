@@ -81,6 +81,7 @@ import com.barcraft.app.ui.social.SharedRecipeScreen
 import com.barcraft.app.utils.IncomingShare
 import com.barcraft.app.notifications.NotificationRoute
 import com.barcraft.app.utils.appViewModel
+import com.barcraft.app.update.UpdatePrompt
 
 /** Punto de entrada de la interfaz: decide entre login, bloqueo o la app. */
 @Composable
@@ -130,6 +131,8 @@ fun BarCraftRoot() {
             )
         }
     }
+    // Aviso de versión nueva en GitHub Releases: en cualquier pantalla y sin cuenta; sin red no sale nada.
+    UpdatePrompt()
     }
     }
 }

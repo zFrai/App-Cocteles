@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Preferencias sencillas del dispositivo: tema visual y modo invitado. */
+/** Preferencias sencillas del dispositivo: tema visual, modo invitado y avisos ya vistos. */
 class SettingsStore(context: Context) {
 
     private val prefs = context.getSharedPreferences("barcraft_settings", Context.MODE_PRIVATE)
@@ -59,6 +59,13 @@ class SettingsStore(context: Context) {
         _dynamicProfile.value = enabled
     }
 
+    /** Etiqueta de la release ("v1.4.0") cuyo aviso de actualización se descartó con "Ahora no". */
+    val dismissedUpdateTag: String? get() = prefs.getString(KEY_DISMISSED_UPDATE, null)
+
+    fun setDismissedUpdateTag(tag: String) {
+        prefs.edit().putString(KEY_DISMISSED_UPDATE, tag).apply()
+    }
+
     fun setTheme(theme: AppTheme) {
         prefs.edit().putString(KEY_THEME, theme.name).apply()
         _theme.value = theme
@@ -94,5 +101,6 @@ class SettingsStore(context: Context) {
         const val KEY_SOLIDITY = "surface_solidity"
         const val KEY_SOLIDITY_ON = "surface_solidity_on"
         const val KEY_DYNAMIC_PROFILE = "dynamic_profile"
+        const val KEY_DISMISSED_UPDATE = "dismissed_update_tag"
     }
 }
