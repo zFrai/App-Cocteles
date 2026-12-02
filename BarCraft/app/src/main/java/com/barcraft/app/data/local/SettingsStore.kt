@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Preferencias sencillas del dispositivo: tema visual y modo invitado. */
+/** Preferencias sencillas del dispositivo: tema visual, modo invitado y avisos ya vistos. */
 class SettingsStore(context: Context) {
 
     private val prefs = context.getSharedPreferences("barcraft_settings", Context.MODE_PRIVATE)
@@ -22,6 +22,13 @@ class SettingsStore(context: Context) {
 
     fun markNotificationsAsked() {
         prefs.edit().putBoolean(KEY_NOTIF_ASKED, true).apply()
+    }
+
+    /** Etiqueta de la release ("v1.4.0") cuyo aviso de actualización se descartó con "Ahora no". */
+    val dismissedUpdateTag: String? get() = prefs.getString(KEY_DISMISSED_UPDATE, null)
+
+    fun setDismissedUpdateTag(tag: String) {
+        prefs.edit().putString(KEY_DISMISSED_UPDATE, tag).apply()
     }
 
     fun setTheme(theme: AppTheme) {
@@ -56,5 +63,6 @@ class SettingsStore(context: Context) {
         const val KEY_GUEST = "guest_mode"
         const val KEY_NOTIF_ASKED = "notifications_asked"
         const val KEY_CLIENT_VIEW = "client_view"
+        const val KEY_DISMISSED_UPDATE = "dismissed_update_tag"
     }
 }
