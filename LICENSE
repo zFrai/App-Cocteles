@@ -29,5 +29,5 @@ GIFs and stickers shown in this app are provided through the GIPHY API
 License above: it belongs to GIPHY and its respective owners, and its use is
 governed by the GIPHY Terms of Service (https://giphy.com/terms). As those
 terms require, the app displays the "Powered by GIPHY" attribution wherever
-GIPHY content appears. The GIPHY API key is personal and is not included in
-this repository.
+GIPHY content appears. BarCraft's GIPHY API key is included in
+BarCraft/secrets.properties.
