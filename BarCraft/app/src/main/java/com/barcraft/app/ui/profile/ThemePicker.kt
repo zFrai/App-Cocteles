@@ -21,16 +21,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Opacity
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,14 +52,37 @@ import com.barcraft.app.R
 import com.barcraft.app.ui.theme.AppTheme
 import com.barcraft.app.ui.theme.ThemePair
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import androidx.compose.material.icons.outlined.AutoAwesome
 
 /**
  * Selector de "Tema del perfil" como desplegable de fichas, una por pareja oscuro/claro.
  * Deslizar a la derecha aplica la versión oscura (tick a la derecha) y a la izquierda la clara
  * (tick a la izquierda). Un toque aplica la versión que se ve en la ficha.
+ *
+ * Encima de las fichas va el control de solidez: a la izquierda las superficies se vuelven más
+ * transparentes y a la derecha más sólidas. [onSolidityChange] recibe `persist = false` mientras
+ * se arrastra (se ve el cambio al momento) y `true` al soltar (se guarda). Su interruptor lo
+ * tiene todo el mundo: apagado, todo sólido y sin cóctel líquido (para móviles que se calientan).
+ *
+ * [dynamicProfile] es el interruptor "Perfil dinámico" de Barman y Admin en la Vista Barman;
+ * `null` lo oculta (comensales, invitados y Vista Cliente tienen las animaciones siempre).
  */
 @Composable
-fun ThemePicker(current: AppTheme, onApply: (AppTheme) -> Unit, modifier: Modifier = Modifier) {
+fun ThemePicker(
+    current: AppTheme,
+    onApply: (AppTheme) -> Unit,
+    solidity: Float,
+    onSolidityChange: (value: Float, persist: Boolean) -> Unit,
+    solidityEnabled: Boolean,
+    onSolidityEnabledChange: (Boolean) -> Unit,
+    dynamicProfile: Boolean?,
+    onDynamicProfileChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
     var expanded by rememberSaveable { mutableStateOf(false) }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -81,6 +107,8 @@ fun ThemePicker(current: AppTheme, onApply: (AppTheme) -> Unit, modifier: Modifi
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp)
                 )
+                if (dynamicProfile != null) DynamicProfileSwitch(dynamicProfile, onDynamicProfileChange)
+                SoliditySlider(solidity, onSolidityChange, solidityEnabled, onSolidityEnabledChange)
                 ThemePair.entries.forEach { pair ->
                     ThemePairCard(pair, current) { t -> if (t != current) onApply(t) }
                 }
@@ -175,6 +203,82 @@ private fun ThemePairCard(pair: ThemePair, current: AppTheme, onApply: (AppTheme
                         .align(if (current == pair.dark) Alignment.BottomEnd else Alignment.BottomStart)
                         .padding(4.dp)
                         .size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DynamicProfileSwitch(enabled: Boolean, onChange: (Boolean) -> Unit) {
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.theme_dynamic_title)) },
+        supportingContent = { Text(stringResource(R.string.theme_dynamic_desc)) },
+        leadingContent = { Icon(Icons.Outlined.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary) },
+        trailingContent = { Switch(checked = enabled, onCheckedChange = null) },
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.medium)
+            .toggleable(enabled, role = Role.Switch, onValueChange = onChange)
+    )
+}
+
+@Composable
+private fun SoliditySlider(
+    solidity: Float,
+    onChange: (value: Float, persist: Boolean) -> Unit,
+    enabled: Boolean,
+    onEnabledChange: (Boolean) -> Unit
+) {
+    // Valor local mientras se arrastra, para que el control no dé saltos.
+    var value by remember { mutableFloatStateOf(solidity) }
+    LaunchedEffect(solidity) { value = solidity }
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Opacity, null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(10.dp))
+                Text(stringResource(R.string.theme_solidity_title), style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.weight(1f))
+                if (enabled) Text(
+                    "${(value * 100).roundToInt()} %",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.width(8.dp))
+                Switch(checked = enabled, onCheckedChange = onEnabledChange)
+            }
+            Text(
+                stringResource(if (enabled) R.string.theme_solidity_hint else R.string.theme_solidity_off_hint),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+            Slider(
+                value = value,
+                onValueChange = {
+                    value = it
+                    onChange(it, false)
+                },
+                onValueChangeFinished = { onChange(value, true) },
+                enabled = enabled,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(Modifier.fillMaxWidth()) {
+                Text(
+                    stringResource(R.string.theme_solidity_transparent),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    stringResource(R.string.theme_solidity_solid),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

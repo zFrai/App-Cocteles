@@ -89,6 +89,10 @@ import com.barcraft.app.model.MessageType
 import com.barcraft.app.model.REACTION_EMOJIS
 import com.barcraft.app.model.ReportReason
 import com.barcraft.app.ui.components.AudioPlayer
+import com.barcraft.app.ui.effects.LiquidBackground
+import com.barcraft.app.ui.effects.neonBorder
+import com.barcraft.app.ui.effects.rememberNeonIgnition
+import com.barcraft.app.ui.effects.userNeon
 import com.barcraft.app.ui.components.EmptyState
 import com.barcraft.app.ui.components.LoadingBox
 import com.barcraft.app.ui.components.RemoteImage
@@ -100,6 +104,9 @@ import com.barcraft.app.utils.DateUtils
 import com.barcraft.app.utils.appContainer
 import com.barcraft.app.utils.appViewModel
 import kotlinx.coroutines.delay
+import com.barcraft.app.ui.theme.LocalSurfaceAlpha
+import com.barcraft.app.ui.theme.LocalLiquidEnabled
+import com.barcraft.app.ui.theme.LocalDynamicEffects
 
 /** Conversación en tiempo real: texto, fotos, notas de voz, GIFs, stickers y reacciones. */
 @Composable
@@ -289,6 +296,9 @@ fun ChatScreen(
         }
     ) { padding ->
         val list = messages
+        // Fondo: el mismo cóctel de la barra, que se mueve al inclinar o agitar el móvil.
+        // Sin líquido (Solidez apagada o sin animaciones) no se dibuja ni se calcula nada.
+        if (LocalLiquidEnabled.current) LiquidBackground(Modifier.fillMaxSize().padding(padding))
         when {
             list == null -> LoadingBox(Modifier.padding(padding))
             list.isEmpty() -> EmptyState(
@@ -441,11 +451,12 @@ private fun MessageItem(
     onSaveRecipe: (() -> Unit)? = null
 ) {
     val shape = if (mine) RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp) else RoundedCornerShape(18.dp, 18.dp, 18.dp, 4.dp)
+    // Con el control de solidez de los temas, las burbujas dejan ver el cóctel del fondo.
     val bubbleColor = when {
         highlighted -> MaterialTheme.colorScheme.tertiaryContainer
         mine -> MaterialTheme.colorScheme.primaryContainer
         else -> MaterialTheme.colorScheme.surfaceContainerHigh
-    }
+    }.let { it.copy(alpha = it.alpha * LocalSurfaceAlpha.current) }
     val onBubble = when {
         highlighted -> MaterialTheme.colorScheme.onTertiaryContainer
         mine -> MaterialTheme.colorScheme.onPrimaryContainer
@@ -453,6 +464,10 @@ private fun MessageItem(
     }
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
+        val neon = userNeon(message.senderName)
+        val fresh = remember(message.id) { System.currentTimeMillis() - message.createdAt in 0L..8_000L }
+        val effects = LocalDynamicEffects.current
+        val ignition = rememberNeonIgnition(message.id, animate = fresh && effects)
         val clickable = Modifier.combinedClickable(
             onClick = {
                 when (message.type) {
@@ -470,7 +485,10 @@ private fun MessageItem(
             )
             else -> Surface(
                 shape = shape, color = bubbleColor, contentColor = onBubble,
-                modifier = Modifier.widthIn(max = 300.dp).clip(shape).then(clickable)
+                // Borde neón del color de quien lo envía; los mensajes recién llegados se "encienden".
+                modifier = Modifier.widthIn(max = 300.dp)
+                    .neonBorder(neon, shape, intensity = { if (effects) ignition.value else 0f })
+                    .clip(shape).then(clickable)
             ) {
                 Column(Modifier.padding(if (message.type == MessageType.TEXT || message.type == MessageType.AUDIO) 10.dp else 4.dp)) {
                     when (message.type) {

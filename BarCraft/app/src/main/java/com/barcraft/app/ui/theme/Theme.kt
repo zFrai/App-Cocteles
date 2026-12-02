@@ -6,15 +6,20 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.dp
 import com.barcraft.app.R
 import com.barcraft.app.utils.Txt
 
 /**
  * Temas visuales que cualquier usuario puede elegir en Perfil.
- * [NOCHE] solo tiene versión oscura.
+ * [DIA] es la versión clara de [NOCHE].
  */
 enum class AppTheme(@StringRes val labelRes: Int, @StringRes val descriptionRes: Int, val emoji: String, val isLight: Boolean) {
+    DIA(R.string.theme_dia, R.string.theme_dia_desc, "🌅", true),
     DELUXE(R.string.theme_deluxe, R.string.theme_deluxe_desc, "🥃", false),
     CHAMPAN(R.string.theme_champan, R.string.theme_champan_desc, "🍾", true),
     VOLCAN(R.string.theme_volcan, R.string.theme_volcan_desc, "🌋", false),
@@ -41,6 +46,7 @@ enum class AppTheme(@StringRes val labelRes: Int, @StringRes val descriptionRes:
 
     val colorScheme: ColorScheme
         get() = when (this) {
+            DIA -> DiaScheme
             DELUXE -> DeluxeScheme
             CHAMPAN -> ChampanScheme
             VOLCAN -> VolcanScheme
@@ -65,6 +71,8 @@ enum class AppTheme(@StringRes val labelRes: Int, @StringRes val descriptionRes:
 
 /** Fichas del selector: cada una junta la versión oscura y la clara (si la hay) de un mismo tema. */
 enum class ThemePair(val dark: AppTheme, val light: AppTheme?) {
+    // Primera de la lista: Noche y su versión clara, Día.
+    NOCHE(AppTheme.NOCHE, AppTheme.DIA),
     DELUXE(AppTheme.DELUXE, AppTheme.CHAMPAN),
     VOLCAN(AppTheme.VOLCAN, AppTheme.TERRACOTA),
     ABISAL(AppTheme.ABISAL, AppTheme.LAGUNA),
@@ -73,8 +81,7 @@ enum class ThemePair(val dark: AppTheme, val light: AppTheme?) {
     GRANADINA(AppTheme.GRANADINA, AppTheme.FRESA),
     MEDIANOCHE(AppTheme.MEDIANOCHE, AppTheme.LAVANDA),
     NEGRONI(AppTheme.NEGRONI, AppTheme.SPRITZ),
-    ESPRESSO(AppTheme.ESPRESSO, AppTheme.CREMA),
-    NOCHE(AppTheme.NOCHE, null);
+    ESPRESSO(AppTheme.ESPRESSO, AppTheme.CREMA);
 
     operator fun contains(theme: AppTheme): Boolean = theme == dark || theme == light
 
@@ -92,12 +99,64 @@ private val BarCraftShapes = Shapes(
     extraLarge = RoundedCornerShape(32.dp)
 )
 
-@Composable
-fun BarCraftTheme(theme: AppTheme = AppTheme.DELUXE, content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = theme.colorScheme,
-        typography = BarCraftTypography,
-        shapes = BarCraftShapes,
-        content = content
+/** Opacidad mínima de las superficies con el control de solidez del todo a la izquierda. */
+const val MIN_SURFACE_ALPHA = 0.3f
+
+/**
+ * Opacidad de las superficies (0 = lo más transparente, 1 = sólido), tal como la guarda el
+ * control de "Solidez" de los temas. Pasa de la posición del control a un alfa real.
+ */
+fun surfaceAlphaFor(solidity: Float): Float =
+    MIN_SURFACE_ALPHA + (1f - MIN_SURFACE_ALPHA) * solidity.coerceIn(0f, 1f)
+
+/**
+ * Alfa de las superficies que no salen del ColorScheme (burbujas del chat, botones de la barra,
+ * cócteles de fondo). 1 = sólido.
+ */
+val LocalSurfaceAlpha = compositionLocalOf { 1f }
+
+/**
+ * Animaciones decorativas (chispazos, neón, líquido, onda de la barra...). Comensales e invitados
+ * las tienen siempre; Barman y Admin solo si activan "Perfil dinámico" en Tema del perfil.
+ * Se decide en [com.barcraft.app.ui.navigation.BarCraftRoot] con [dynamicEffectsFor].
+ */
+val LocalDynamicEffects = compositionLocalOf { true }
+
+/**
+ * Cóctel líquido (barra, gotas y fondo de los chats). Hace falta [LocalDynamicEffects] y además
+ * tener encendido el interruptor de Solidez: apagarlo quita el líquido para que el móvil no se
+ * caliente ni gaste batería.
+ */
+val LocalLiquidEnabled = compositionLocalOf { true }
+
+/**
+ * Tarjetas, listas y fichas se vuelven translúcidas. Se quedan sólidos el fondo, `surface`
+ * (barras superiores), `surfaceContainerHigh` (diálogos) y `surfaceContainerLow` (hojas
+ * inferiores), para que los diálogos y menús se sigan leyendo bien.
+ */
+internal fun ColorScheme.withSurfaceAlpha(alpha: Float): ColorScheme {
+    if (alpha >= 1f) return this
+    return copy(
+        surfaceVariant = surfaceVariant.copy(alpha = alpha),
+        surfaceContainerLowest = surfaceContainerLowest.copy(alpha = alpha),
+        surfaceContainer = surfaceContainer.copy(alpha = alpha),
+        surfaceContainerHighest = surfaceContainerHighest.copy(alpha = alpha)
     )
+}
+
+/** Fondo sólido para menús desplegables aunque las superficies estén translúcidas. */
+val ColorScheme.solidMenuColor: Color get() = surfaceContainer.compositeOver(surface)
+
+/** [solidity]: posición del control de solidez, de 0 (transparente) a 1 (sólido). */
+@Composable
+fun BarCraftTheme(theme: AppTheme = AppTheme.DELUXE, solidity: Float = 1f, content: @Composable () -> Unit) {
+    val alpha = surfaceAlphaFor(solidity)
+    CompositionLocalProvider(LocalSurfaceAlpha provides alpha) {
+        MaterialTheme(
+            colorScheme = theme.colorScheme.withSurfaceAlpha(alpha),
+            typography = BarCraftTypography,
+            shapes = BarCraftShapes,
+            content = content
+        )
+    }
 }

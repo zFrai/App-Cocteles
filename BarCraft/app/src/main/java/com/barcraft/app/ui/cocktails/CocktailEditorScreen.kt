@@ -87,6 +87,7 @@ import com.barcraft.app.ui.navigation.LocalAppSession
 import com.barcraft.app.utils.IncomingShare
 import com.barcraft.app.utils.appViewModel
 import kotlin.math.roundToInt
+import com.barcraft.app.ui.theme.solidMenuColor
 
 @Composable
 fun CocktailEditorScreen(cocktailId: Long, onDone: () -> Unit) {
@@ -389,7 +390,7 @@ private fun CategoryPicker(selected: String, onSelect: (String) -> Unit) {
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) },
             modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
         )
-        ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = MaterialTheme.colorScheme.solidMenuColor) {
             CocktailCatalog.categories.forEach { cat ->
                 DropdownMenuItem(text = { FitText(cat) }, onClick = { onSelect(cat); open = false })
             }

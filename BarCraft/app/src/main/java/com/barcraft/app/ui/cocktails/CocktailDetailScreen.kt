@@ -28,11 +28,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Share
@@ -71,6 +70,9 @@ import com.barcraft.app.data.local.entity.CocktailWithDetails
 import com.barcraft.app.data.local.entity.IngredientEntity
 import com.barcraft.app.model.Permissions
 import com.barcraft.app.ui.components.CocktailImage
+import com.barcraft.app.ui.motion.AnimatedLikeIcon
+import com.barcraft.app.ui.motion.SharedKeys
+import com.barcraft.app.ui.motion.flyingElement
 import com.barcraft.app.ui.components.DifficultyDots
 import com.barcraft.app.ui.components.LoadingBox
 import com.barcraft.app.ui.components.SectionCard
@@ -90,6 +92,7 @@ import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.material.icons.automirrored.outlined.Send
 import com.barcraft.app.utils.appViewModel
+import com.barcraft.app.ui.theme.solidMenuColor
 
 @Composable
 fun CocktailDetailScreen(
@@ -136,16 +139,17 @@ fun CocktailDetailScreen(
                     val c = data?.cocktail
                     if (c != null) {
                         IconButton(onClick = vm::toggleFavorite) {
-                            Icon(
-                                if (c.isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                            AnimatedLikeIcon(
+                                liked = c.isFavorite,
                                 contentDescription = stringResource(R.string.cocktail_favorite),
-                                tint = if (c.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                activeColor = MaterialTheme.colorScheme.primary,
+                                inactiveColor = MaterialTheme.colorScheme.onSurface
                             )
                         }
                         IconButton(onClick = { onEdit(c.id) }) { Icon(Icons.Outlined.Edit, stringResource(R.string.action_edit)) }
                         Box {
                             IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.action_more)) }
-                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = MaterialTheme.colorScheme.solidMenuColor) {
                                 if (Permissions.canPublishPosts(session.profile?.role)) DropdownMenuItem(
                                     text = { FitText(stringResource(R.string.detail_share_community)) },
                                     leadingIcon = { Icon(Icons.Outlined.Share, null) },
@@ -266,7 +270,7 @@ fun CocktailDetailScreen(
 private fun DetailHeader(d: CocktailWithDetails, stats: RatingStats) {
     val c = d.cocktail
     Box(Modifier.fillMaxWidth().height(240.dp)) {
-        CocktailImage(c.imageUri, c.name, Modifier.fillMaxSize(), fullQuality = true)
+        CocktailImage(c.imageUri, c.name, Modifier.flyingElement(SharedKeys.cocktailImage(c.id)).fillMaxSize(), fullQuality = true)
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.surface), startY = 300f)
