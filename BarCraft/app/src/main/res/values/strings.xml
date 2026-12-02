@@ -899,4 +899,10 @@
     <!-- Tablet (#67) -->
     <string name="recipes_pick_title">Elige una receta</string>
     <string name="recipes_pick_message">Toca un cóctel de la lista para ver aquí su receta.</string>
+
+    <!-- Aviso de nueva versión (GitHub Releases) -->
+    <string name="update_title">Nueva versión disponible</string>
+    <string name="update_message">Ya puedes descargar BarCraft %1$s. Tienes instalada la %2$s.</string>
+    <string name="update_download">Descargar</string>
+    <string name="update_later">Ahora no</string>
 </resources>
