@@ -105,19 +105,17 @@ Firestore guarda un documento por tag en la colección `tags`, así que no puede
 Necesita las reglas actualizadas: vuelve a publicar `firestore.rules`.
 
 ## GIFs y stickers (GIPHY)
-La clave de GIPHY va en el archivo `secrets.properties` de la raíz del proyecto. Copia
-`secrets.properties.example` como `secrets.properties` y pon tu clave:
+La clave de GIPHY está en el archivo `secrets.properties` de la raíz del proyecto, que se sube al
+repositorio con la clave de BarCraft. Para usar otra, cámbiala ahí:
 ```
 GIPHY_API_KEY=tu_clave
 ```
-Ese archivo está en `.gitignore`, así que no se sube a GitHub. Sin clave, la app funciona
-igual pero sin GIFs ni stickers: el botón de GIF del chat no aparece.
+Sin clave, la app funciona igual pero sin GIFs ni stickers: el botón de GIF del chat no aparece.
 
 **Crear la clave:** en https://developers.giphy.com/ > **Create an App** > **API** (no SDK) y copia
 la *API Key*. Las claves nuevas son *beta* (límite de unas 100 búsquedas por hora).
 
-**APK de Releases:** la clave se mete en el APK al compilar. Compila el release en un equipo que
-tenga `secrets.properties` con la clave y, antes de subirlo, instala el APK y comprueba que el
+**APK de Releases:** la clave se mete en el APK al compilar (la del repositorio sirve). Antes de subirlo, instala el APK y comprueba que el
 buscador de GIFs del chat muestra resultados.
 
 **Clave de producción** (sin el límite beta): en el panel de GIPHY, **Upgrade to Production**.
@@ -163,3 +161,29 @@ Si alguna sale con el aviso "Firestore no deja leer esto", vuelve a publicar `fi
 En **Perfil > Mis publicaciones** puedes editar el texto o borrar lo que has publicado. En Comunidad,
 el marcador de una publicación la guarda en **Perfil > Guardados** (`users/{uid}/saved`, privado).
 Si su autor la edita, en Guardados aparece "@nombre #1234 ha cambiado su post" hasta que la abres.
+
+## Avisos con la app cerrada (#115)
+Sin hacer nada, la app avisa de mensajes, seguidores y comentarios **mientras está abierta o en segundo
+plano** (`NotificationWatcher`). Para que lleguen también **con la app cerrada** hacen falta las Cloud
+Functions de la carpeta `functions/`, que envían los avisos por Firebase Cloud Messaging. La app ya guarda
+el token de cada móvil en `users/{uid}/private/push` (no cambian las reglas).
+
+**Coste:** las Cloud Functions exigen el plan **Blaze** (pago por uso, con tarjeta). Incluye cada mes
+2 millones de invocaciones gratis; con el uso de BarCraft lo normal es pagar 0 €. Pon una alerta de
+presupuesto (Google Cloud > Facturación > Presupuestos y alertas, por ejemplo de 1 €) para enterarte si
+algo se dispara. FCM es gratis.
+
+Pasos (una vez):
+
+1. Consola de Firebase > engranaje > **Uso y facturación** > **Detalles y configuración** > cambia a **Blaze**.
+2. Instala Node 20 y la Firebase CLI: `npm install -g firebase-tools`, y `firebase login`.
+3. En la carpeta `BarCraft/`: `firebase use --add` y elige tu proyecto.
+4. Si tu Firestore **no** está en `eur3`/`europe-west`, cambia `region` en `functions/index.js`.
+5. `cd functions && npm install && npm test` (prueba la lógica de a quién se avisa).
+6. `firebase deploy --only functions` (desde `BarCraft/`). Se crean `onChatMessage`, `onFollow` y `onComment`.
+7. En `BarCraft/gradle.properties` pon `barcraft.serverPush=true` y compila la app de nuevo. A partir de ahí
+   los avisos llegan por FCM y la app deja de vigilar Firestore por su cuenta (así no salen repetidos).
+
+Se respetan los mismos ajustes que en la app: avisos apagados en Perfil, chats silenciados o restringidos y
+apodos. Los registros están en la consola > Functions > Registros (o `firebase functions:log`).
+Para volver atrás: `barcraft.serverPush=false` en la app y `firebase functions:delete onChatMessage onFollow onComment`.

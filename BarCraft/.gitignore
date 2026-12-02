@@ -10,5 +10,3 @@
 .cxx
 # Credenciales de Firebase: cada desarrollador usa la suya
 
-# Claves de APIs (GIPHY)
-secrets.properties

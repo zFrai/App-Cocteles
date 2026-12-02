@@ -9,6 +9,7 @@ import com.barcraft.app.AppContainer
 import com.barcraft.app.model.Role
 import com.barcraft.app.model.UserProfile
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -144,6 +145,12 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
 
     fun logout() {
         container.settings.setGuestMode(false)
-        if (container.firebaseEnabled) container.authRepository.logout()
+        if (!container.firebaseEnabled) return
+        val uid = container.authRepository.currentUid
+        viewModelScope.launch {
+            // Este móvil deja de recibir avisos de la cuenta (#115); sin conexión no se espera más de 3 s.
+            if (uid != null) withTimeoutOrNull(3_000) { runCatching { container.pushTokenRepository.unregister(uid) } }
+            container.authRepository.logout()
+        }
     }
 }

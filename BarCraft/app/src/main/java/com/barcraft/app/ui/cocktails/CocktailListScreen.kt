@@ -44,13 +44,12 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -65,7 +64,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -115,21 +113,20 @@ fun CocktailListScreen(
         }
     }
     var toDelete by remember { mutableStateOf<CocktailEntity?>(null) }
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-
     Scaffold(
-        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            LargeTopAppBar(
+            // Barra de una sola fila: título a la izquierda y filtro de favoritos a la derecha,
+            // sin el hueco que dejaba la barra grande encima del título.
+            TopAppBar(
                 title = {
                     Column {
                         FitText(stringResource(R.string.recipes_title))
-                        if (state.all.isNotEmpty() && scroll.state.collapsedFraction < 0.5f) {
+                        if (state.all.isNotEmpty()) {
                             FitText(
                                 pluralStringResource(R.plurals.recipes_count, state.all.size, state.all.size),
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -144,8 +141,7 @@ fun CocktailListScreen(
                             else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                },
-                scrollBehavior = scroll
+                }
             )
         },
         floatingActionButton = {
