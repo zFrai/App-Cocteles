@@ -1,5 +1,5 @@
-# Compila, ejecuta los tests unitarios y el lint de BarCraft en cada PR (#31, #80). Sin google-services.json ni secrets.properties:
-# la app compila en "modo local" (sin Firebase ni GIPHY), igual que un clon recién descargado.
+# Compila, ejecuta los tests unitarios y el lint de BarCraft en cada PR (#31, #80), con el google-services.json y el
+# secrets.properties (clave de GIPHY) que hay en el repositorio, igual que un clon recién descargado.
 name: Android
 
 on:

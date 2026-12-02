@@ -309,7 +309,6 @@ Al registrarse, todo el mundo es **Comensal**. Para ser **Barman** se envía la 
 - JDK 17 (el que incluye Android Studio sirve).
 - Un móvil o emulador con Android 8.0 (API 26) o superior.
 - Para la comunidad y el chat: un proyecto de **Firebase** (el plan gratuito Spark basta).
-- Para GIFs y stickers: una clave gratuita de **GIPHY** (opcional).
 - Para los avisos con la app cerrada: plan **Blaze** de Firebase y la [Firebase CLI](https://firebase.google.com/docs/cli) (opcional).
 
 ---
@@ -362,13 +361,13 @@ El código está listo pero apagado: con `barcraft.serverPush=false` (por defect
 Para volver atrás: `barcraft.serverPush=false` y `firebase functions:delete onChatMessage onFollow onComment`.
 
 ### Clave de GIPHY
-Copia `BarCraft/secrets.properties.example` como `BarCraft/secrets.properties` y pon tu clave:
+`BarCraft/secrets.properties` está en el repositorio con la clave de GIPHY de BarCraft, así que los GIFs y stickers funcionan nada más clonar. Para usar tu propia clave (gratis en [developers.giphy.com](https://developers.giphy.com/)), cámbiala en ese archivo:
 ```properties
 GIPHY_API_KEY=tu_clave_de_giphy
 ```
-Sin clave, la app funciona igual pero sin GIFs ni stickers (el botón no aparece).
+Si la línea se deja vacía, la app funciona igual pero sin GIFs ni stickers (el botón no aparece).
 
-> `secrets.properties` está en `.gitignore`: **no se sube al repositorio** y cada persona usa su propia clave de GIPHY. `google-services.json`, en cambio, **sí está en el repositorio**.
+> Tanto `secrets.properties` (GIPHY) como `google-services.json` (Firebase) **están en el repositorio**.
 
 ### Tests
 ```bash
@@ -398,7 +397,7 @@ App-Cocteles/
     ├── firebase.json                Despliegue de reglas, índices y funciones con la Firebase CLI
     ├── functions/                   Cloud Functions de los avisos push (sin desplegar)
     ├── FIREBASE_SETUP.md            Guía para conectar Firebase
-    ├── secrets.properties.example   Plantilla para la clave de GIPHY
+    ├── secrets.properties           Clave de la API de GIPHY
     └── app/
         ├── build.gradle.kts         Configuración del módulo (SDK, dependencias, R8)
         ├── google-services.json     Configuración de Firebase
@@ -538,4 +537,4 @@ Copyright (c) 2026 Fräi
 
 **GIPHY.** Los GIFs y stickers que muestra la app se obtienen a través de la [API de GIPHY](https://developers.giphy.com/). Ese contenido no está cubierto por la licencia MIT de este proyecto: pertenece a GIPHY y a sus autores, y su uso se rige por las [condiciones de GIPHY](https://giphy.com/terms). Como exigen esas condiciones, la app muestra la atribución **"Powered by GIPHY"** allí donde aparece contenido de GIPHY.
 
-La clave de la API de GIPHY es personal y no se incluye en el repositorio.
+La clave de la API de GIPHY de BarCraft está en `BarCraft/secrets.properties`.
