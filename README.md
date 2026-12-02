@@ -14,6 +14,7 @@ Recetario de coctelería para Android con su propia comunidad. Los barmans guard
 - [Funcionalidades](#funcionalidades)
 - [Animaciones](#animaciones)
 - [Ramas](#ramas)
+- [Publicar una versión](#publicar-una-versión)
 - [Pantallas](#pantallas)
 - [Roles y permisos](#roles-y-permisos)
 - [Tecnologías](#tecnologías)
@@ -33,6 +34,8 @@ Recetario de coctelería para Android con su propia comunidad. Los barmans guard
 1. Abre la página de **[Releases](https://github.com/zFrai/App-Cocteles/releases)** y descarga el `.apk` de la última versión.
 2. En el móvil, ábrelo y permite **instalar apps de origen desconocido** si Android lo pide.
 3. Necesitas Android 8.0 (API 26) o superior.
+
+Al abrir la app, BarCraft mira en GitHub Releases si hay una versión más nueva que la instalada. Si la hay, muestra **"Nueva versión disponible"** con un botón que descarga el APK. Si pulsas **Ahora no**, no vuelve a avisar de esa versión (sí de la siguiente). Sin conexión no se muestra nada.
 
 ---
 
@@ -190,6 +193,19 @@ En la Vista Barman, las recetas compartidas se pueden **guardar en tu recetario*
 | `main` | Versión estable. Solo recibe PRs desde `Development` o `hotfix/*`. |
 | `Development` | Rama de trabajo: aquí llegan las PRs de funcionalidades. El CI compila y pasa tests y lint en cada PR. |
 | `Dev-Animaciones` | Animaciones y efectos de ocio nocturno. Ya fusionada en `Development` (#183); las nuevas animaciones se hacen aquí y luego se unen a `Development`. El CI no se lanza en esta rama. |
+
+---
+
+## Publicar una versión
+
+La app avisa de las actualizaciones comparando la **etiqueta de la última release** de GitHub con el `versionName` instalado. Para que el aviso funcione, cada release debe seguir estos pasos:
+
+1. En `BarCraft/app/build.gradle.kts`, **sube `versionCode`** (un número entero, siempre +1) y **`versionName`** (p. ej. de `"1.3.0"` a `"1.4.0"`). Si no subes `versionName`, quien instale el APK nuevo seguirá viendo el aviso.
+2. Fusiona en `main` y compila la release firmada (`./gradlew assembleRelease`).
+3. Crea la release en GitHub con la etiqueta **`vX.Y.Z`**, igual que el `versionName` con una `v` delante (p. ej. `v1.4.0`).
+4. Adjunta el **`.apk`** a la release: el botón "Descargar" del aviso abre ese archivo. Si la release no lleva APK, abre la página de la release.
+
+Las releases marcadas como **pre-release** o borrador no generan aviso. Una etiqueta que no sea `vX.Y.Z` (p. ej. `final`) tampoco.
 
 ---
 
@@ -416,6 +432,7 @@ App-Cocteles/
             │   │   ├── ui/              Pantallas Compose: auth, lock, cocktails, social, chat,
             │   │   │                    profile, qr, admin, navigation, components, theme,
             │   │   │                    motion y effects (animaciones)
+            │   │   ├── update/          Aviso de nueva versión (GitHub Releases)
             │   │   └── utils/           Bloqueo de la app, audio, imágenes, fechas y textos
             │   └── res/                 strings.xml, colores, temas e iconos
             ├── test/                    Tests unitarios (JUnit y Robolectric)
