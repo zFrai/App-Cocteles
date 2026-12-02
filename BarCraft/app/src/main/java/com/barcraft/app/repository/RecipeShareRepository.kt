@@ -3,17 +3,16 @@ package com.barcraft.app.repository
 import android.util.Log
 import com.barcraft.app.data.local.entity.CocktailWithDetails
 import com.barcraft.app.data.remote.Collections
-import com.barcraft.app.data.remote.snapshotFlow
 import com.barcraft.app.data.remote.snapshotFlowOrFail
-import com.barcraft.app.data.remote.toFirestoreMap
 import com.barcraft.app.data.remote.toSharedRecipe
 import com.barcraft.app.model.RecipeVisibility
 import com.barcraft.app.model.SharedRecipe
 import com.barcraft.app.model.UserProfile
-import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
@@ -22,9 +21,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 
 /**
- * Recetas compartidas en Comunidad. Las recetas viven en el móvil (Room); al guardarlas como
- * Seguidores o Pública se sube una copia a `users/{uid}/recipes/{idLocal}`. Si pasan a Privada
- * o se borran, se quita la copia.
+ * Recetas en la nube. Las recetas viven en el móvil (Room) y TODAS se copian a
+ * `users/{uid}/recipes/{idLocal}` (ver [RecipeCloudSync]). En Comunidad solo se ven las de
+ * Seguidores o Pública; las privadas solo las lee su dueño. Si se borran, se quita la copia.
  */
 class RecipeShareRepository(private val db: FirebaseFirestore) {
 
@@ -32,20 +31,15 @@ class RecipeShareRepository(private val db: FirebaseFirestore) {
         db.collection(Collections.USERS).document(uid).collection(Collections.RECIPES)
 
     /**
-     * Sube, actualiza o quita la copia según la visibilidad de la receta.
+     * Sube o actualiza la copia de la receta, sea cual sea su visibilidad: todas las recetas se
+     * guardan en la nube para recuperarlas en otro móvil (las privadas solo las lee su dueño).
+     * [RecipeCloudSync] también lo hace solo; esto la sube en cuanto se guarda.
      * No espera al servidor: Firestore guarda el cambio y lo envía cuando haya conexión.
      */
     fun sync(me: UserProfile, recipe: CocktailWithDetails) {
-        val c = recipe.cocktail
-        val doc = myRecipes(me.uid).document(c.id.toString())
-        val visibility = RecipeVisibility.from(c.visibility)
-        if (visibility == RecipeVisibility.PRIVATE) {
-            doc.delete().addOnFailureListener(::logFailure) // borrar algo que no existe no da error
-            return
-        }
-        doc.set(
-            SharedRecipe.from(recipe, me).toFirestoreMap() + ("updatedAt" to FieldValue.serverTimestamp())
-        ).addOnFailureListener(::logFailure)
+        myRecipes(me.uid).document(recipe.cocktail.id.toString())
+            .set(RecipeContent.fromLocal(recipe).toCloudMap(me))
+            .addOnFailureListener(::logFailure)
     }
 
     /** Al borrar la receta del móvil también se quita de Comunidad. */
@@ -57,9 +51,14 @@ class RecipeShareRepository(private val db: FirebaseFirestore) {
         Log.w("BarCraft", "No se pudo sincronizar la receta compartida: ${e.message}")
     }
 
-    fun observe(authorId: String, recipeId: String): Flow<SharedRecipe?> =
-        myRecipes(authorId).document(recipeId).snapshotFlow()
-            .map { if (it.exists()) it.toSharedRecipe() else null }
+    fun observe(authorId: String, recipeId: String): Flow<SharedRecipe?> = callbackFlow {
+        // Si es privada (o deja de estar compartida) las reglas no dejan leerla: se ve como "no disponible".
+        val registration = myRecipes(authorId).document(recipeId).addSnapshotListener { snap, error ->
+            if (error != null) { trySend(null); return@addSnapshotListener }
+            if (snap != null) trySend(if (snap.exists()) snap.toSharedRecipe() else null)
+        }
+        awaitClose { registration.remove() }
+    }
 
     /**
      * Comunidad: las públicas de todo el mundo + las de "Seguidores" de las cuentas que sigo.

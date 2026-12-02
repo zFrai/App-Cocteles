@@ -125,22 +125,24 @@ service cloud.firestore {
         allow delete: if signedIn() && request.auth.uid == uid;
       }
 
-      // Recetas compartidas (ver RecipeShareRepository). Las privadas no se suben.
+      // Recetas de cada cuenta (ver RecipeCloudSync): TODAS se guardan aquí, también las privadas,
+      // para recuperarlas al entrar desde otro móvil. Una privada solo la lee su dueño.
       match /recipes/{recipeId} {
         // Las públicas las ve también el invitado sin sesión (#123).
         allow read: if resource.data.visibility == 'public'
                     || (signedIn()
                         && (request.auth.uid == uid
                             || (resource.data.visibility == 'followers' && follows(request.auth.uid, uid))));
-        // Solo Barman y Admin suben recetas (#123); un comensal no tiene "Mis recetas".
-        allow create, update: if canHaveRecipes() && request.auth.uid == uid
+        // Cualquier cuenta guarda su copia privada; solo Barman y Admin comparten (#123).
+        allow create, update: if signedIn() && request.auth.uid == uid
                               && request.resource.data.authorId == uid
-                              && request.resource.data.visibility in ['followers', 'public']
+                              && (request.resource.data.visibility == 'private'
+                                  || (canHaveRecipes() && request.resource.data.visibility in ['followers', 'public']))
                               && request.resource.data.name is string
-                              && request.resource.data.name.size() > 0
                               && request.resource.data.name.size() <= 100
                               && request.resource.data.ingredients.size() <= 40
-                              && request.resource.data.steps.size() <= 40;
+                              && request.resource.data.steps.size() <= 40
+                              && request.resource.data.get('localRatings', []).size() <= 200;
         // Su autor, o un Admin para moderar.
         allow delete: if signedIn() && (request.auth.uid == uid || isAdmin());
       }

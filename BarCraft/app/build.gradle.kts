@@ -13,7 +13,7 @@ if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
 }
 
-// Claves de APIs externas: se leen de secrets.properties (no se sube a Git).
+// Claves de APIs externas: se leen de secrets.properties (está en el repositorio con la clave de GIPHY de BarCraft).
 val secrets = Properties().apply {
     val f = rootProject.file("secrets.properties")
     if (f.exists()) f.inputStream().use { load(it) }
