@@ -4,9 +4,9 @@ name: Android
 
 on:
   pull_request:
-    branches: [Development, main, Dev-Animaciones]
+    branches: [Development, main, Dev-Animaciones, Animaciones]
   push:
-    branches: [Development, main, Dev-Animaciones]
+    branches: [Development, main, Dev-Animaciones, Animaciones]
 
 permissions:
   contents: read

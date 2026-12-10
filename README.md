@@ -197,7 +197,7 @@ En la Vista Barman, las recetas compartidas se pueden **guardar en tu recetario*
 |---|---|
 | `main` | Versión estable. Solo recibe PRs desde `Development` o `hotfix/*`. |
 | `Development` | Rama de trabajo: aquí llegan las PRs de funcionalidades. El CI compila y pasa tests y lint en cada PR. |
-| `Dev-Animaciones` | Animaciones y efectos de ocio nocturno. Ya fusionada en `Development` (#183); las nuevas animaciones se hacen aquí y luego se unen a `Development`. El CI también compila las PRs hacia esta rama. |
+| `Dev-Animaciones` | Animaciones y efectos de ocio nocturno. Ya fusionada en `Development` (#183); las nuevas animaciones se hacen aquí y luego se unen a `Development`. El CI también compila las PRs hacia esta rama y hacia `Animaciones`, la rama intermedia de la que pasan a `Dev-Animaciones`. |
 
 ---
 
