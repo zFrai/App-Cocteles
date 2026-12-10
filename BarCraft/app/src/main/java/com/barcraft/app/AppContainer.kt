@@ -15,10 +15,12 @@ import com.barcraft.app.repository.BarmanRequestRepository
 import com.barcraft.app.repository.ChatRepository
 import com.barcraft.app.repository.CocktailRepository
 import com.barcraft.app.repository.FavoritesRepository
+import com.barcraft.app.repository.PushTokenRepository
 import com.barcraft.app.repository.FriendsRepository
 import com.barcraft.app.repository.GiphyRepository
 import com.barcraft.app.repository.MediaRepository
 import com.barcraft.app.repository.ReportRepository
+import com.barcraft.app.repository.RecipeCloudSync
 import com.barcraft.app.repository.RecipeShareRepository
 import com.barcraft.app.repository.RecipeRatingRepository
 import com.barcraft.app.repository.SocialRepository
@@ -76,9 +78,12 @@ class AppContainer(context: Context) {
     val chatRepository by lazy { ChatRepository(firestore) }
     val socialRepository by lazy { SocialRepository(firestore) }
     val recipeShareRepository by lazy { RecipeShareRepository(firestore) }
+    /** Copia en la nube de todas las recetas de cada cuenta, también las privadas. */
+    val recipeCloudSync by lazy { RecipeCloudSync(firestore, cocktailRepository, userRepository, appContext) }
     val recipeRatingRepository by lazy { RecipeRatingRepository(firestore) }
     val friendsRepository by lazy { FriendsRepository(firestore) }
     val favoritesRepository by lazy { FavoritesRepository(firestore) }
+    val pushTokenRepository by lazy { PushTokenRepository(firestore) }
     val mediaRepository by lazy { MediaRepository(firestore, appContext) }
     val reportRepository by lazy { ReportRepository(firestore) }
     val barmanRequestRepository by lazy { BarmanRequestRepository(firestore, mediaRepository) }

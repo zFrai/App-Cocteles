@@ -105,6 +105,8 @@ import com.barcraft.app.ui.lock.biometricAvailable
 import com.barcraft.app.ui.components.SectionCard
 import com.barcraft.app.ui.components.SectionTitle
 import com.barcraft.app.ui.components.UserAvatar
+import com.barcraft.app.ui.effects.NeonFlashText
+import com.barcraft.app.ui.effects.userNeon
 import com.barcraft.app.ui.motion.animatedCount
 import com.barcraft.app.ui.motion.bokehBackground
 import com.barcraft.app.ui.motion.neonRing
@@ -129,6 +131,9 @@ fun ProfileScreen(
     val me = session.profile
     val vm = appViewModel { ProfileViewModel(it) }
     val theme by vm.theme.collectAsStateWithLifecycle()
+    val solidity by vm.solidity.collectAsStateWithLifecycle()
+    val solidityEnabled by vm.solidityEnabled.collectAsStateWithLifecycle()
+    val dynamicProfile by vm.dynamicProfile.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val notifier = appContainer().notifier
     var notificationsAllowed by remember { mutableStateOf(notifier.canNotify()) }
@@ -204,8 +209,11 @@ fun ProfileScreen(
                             }
                         }
                         Spacer(Modifier.height(8.dp))
-                        Text(
-                            me?.name ?: stringResource(R.string.profile_guest),
+                        // El nombre destella en neón (su color) al entrar en el perfil.
+                        val myName = me?.name ?: stringResource(R.string.profile_guest)
+                        NeonFlashText(
+                            myName,
+                            color = userNeon(myName),
                             style = MaterialTheme.typography.headlineSmall,
                             modifier = Modifier.staggeredEnter(1)
                         )
@@ -417,7 +425,19 @@ fun ProfileScreen(
 
             // ── Tema ──────────────────────────────────────────────────
             // Todos los usuarios eligen su tema, también los comensales.
-            item { ThemePicker(current = theme, onApply = vm::setTheme) }
+            item {
+                ThemePicker(
+                    current = theme,
+                    onApply = vm::setTheme,
+                    solidity = solidity,
+                    onSolidityChange = vm::setSolidity,
+                    solidityEnabled = solidityEnabled,
+                    onSolidityEnabledChange = vm::setSolidityEnabled,
+                    // Solo en la Vista Barman: en la de Cliente las animaciones van siempre.
+                    dynamicProfile = if (session.view == AppView.BARMAN) dynamicProfile else null,
+                    onDynamicProfileChange = vm::setDynamicProfile
+                )
+            }
 
             // ── Seguridad y almacenamiento ────────────────────────────
             if (me != null) item {

@@ -18,7 +18,7 @@
     <string name="role_admin_desc">Administro BarCraft</string>
     <!-- Visibilidad de recetas -->
     <string name="visibility_private">Privada</string>
-    <string name="visibility_private_desc">Solo tú, en este móvil</string>
+    <string name="visibility_private_desc">Solo tú (con copia en tu cuenta)</string>
     <string name="visibility_followers">Seguidores</string>
     <string name="visibility_followers_desc">Tus seguidores la ven en Comunidad</string>
     <string name="visibility_public">Pública</string>
@@ -58,6 +58,8 @@
     <string name="theme_medianoche_desc">Violeta y azul nocturno</string>
     <string name="theme_noche">Noche</string>
     <string name="theme_noche_desc">Neón sobre negro, para salir de copas</string>
+    <string name="theme_dia">Día</string>
+    <string name="theme_dia_desc">Noche, versión clara</string>
     <string name="theme_lavanda">Lavanda</string>
     <string name="theme_lavanda_desc">Medianoche, versión clara</string>
     <string name="theme_negroni">Negroni</string>
@@ -497,6 +499,41 @@
     <string name="chat_recording">"Grabando  %1$s"</string>
     <string name="chat_send_voice">Enviar nota de voz</string>
     <string name="chat_save_to_gallery">Guardar en la galería</string>
+    <!-- Menú de 3 puntos de una conversación -->
+    <string name="chat_menu_view_profile">Ver perfil</string>
+    <string name="chat_menu_search">Buscar en el chat</string>
+    <string name="chat_menu_nickname">Poner apodo</string>
+    <string name="chat_menu_edit_nickname">Cambiar apodo</string>
+    <string name="chat_menu_mute">Silenciar</string>
+    <string name="chat_menu_unmute">Quitar silencio</string>
+    <string name="chat_menu_restrict">Restringir</string>
+    <string name="chat_menu_unrestrict">Quitar restricción</string>
+    <string name="chat_menu_report">Denunciar</string>
+    <string name="chat_menu_block">Bloquear</string>
+    <string name="chat_menu_unblock">Desbloquear</string>
+    <string name="chat_muted_icon">Silenciado</string>
+    <string name="chat_search_hint">Buscar mensajes</string>
+    <string name="chat_search_close">Cerrar búsqueda</string>
+    <string name="chat_search_previous">Resultado anterior</string>
+    <string name="chat_search_next">Resultado siguiente</string>
+    <string name="chat_search_count">%1$d/%2$d</string>
+    <string name="chat_search_none">Sin resultados</string>
+    <string name="chat_nickname_title">Apodo para %1$s</string>
+    <string name="chat_nickname_hint">Apodo</string>
+    <string name="chat_nickname_info">Solo lo ves tú. %1$s no se entera.</string>
+    <string name="chat_nickname_remove">Quitar apodo</string>
+    <string name="chat_restrict_title">¿Restringir a %1$s?</string>
+    <string name="chat_restrict_info">No te avisaremos de sus mensajes y su conversación pasará a Restringidos, al final de tus chats. %1$s no se entera y puede seguir escribiéndote.</string>
+    <string name="chat_block_title">¿Bloquear a %1$s?</string>
+    <string name="chat_block_info">Ninguno de los dos podrá escribir en esta conversación y dejaréis de seguiros. Puedes desbloquearlo cuando quieras.</string>
+    <string name="chats_restricted_section">Restringidos</string>
+    <string name="msg_chat_muted">%1$s silenciado</string>
+    <string name="msg_chat_unmuted">Ya no tienes silenciado a %1$s</string>
+    <string name="msg_chat_restricted">%1$s restringido</string>
+    <string name="msg_chat_unrestricted">Ya no tienes restringido a %1$s</string>
+    <string name="msg_nickname_saved">Apodo guardado</string>
+    <string name="msg_nickname_removed">Apodo quitado</string>
+    <string name="msg_nickname_failed">No se pudo guardar el apodo</string>
     <!-- GIPHY -->
     <string name="giphy_tab_gifs">GIFs</string>
     <string name="giphy_tab_stickers">Stickers</string>
@@ -676,6 +713,13 @@
     <string name="theme_picker_expand">Mostrar temas</string>
     <string name="theme_picker_collapse">Ocultar temas</string>
     <string name="theme_picker_current">Tema actual</string>
+    <string name="theme_solidity_title">Solidez</string>
+    <string name="theme_solidity_hint">A la izquierda, tarjetas, barras y burbujas más transparentes; a la derecha, más sólidas.</string>
+    <string name="theme_solidity_transparent">Transparente</string>
+    <string name="theme_solidity_solid">Sólido</string>
+    <string name="theme_solidity_off_hint">Apagado: todo sólido y sin cóctel líquido. Gasta menos batería y calienta menos el móvil.</string>
+    <string name="theme_dynamic_title">Perfil dinámico</string>
+    <string name="theme_dynamic_desc">Activa las animaciones: neón, chispazos, cóctel líquido y onda de la barra.</string>
 
     <!-- ===== Panel de Admin ===== -->
     <string name="admin_title">Panel de Admin</string>
@@ -731,11 +775,24 @@
     <string name="detail_ratings_need_account">Las valoraciones llegan desde Comunidad. Inicia sesión y comparte la receta para recibirlas.</string>
     <string name="detail_ratings_share_first">Comparte la receta como Seguidores o Pública para que la valoren. Solo tú verás quién la valoró y qué comentó.</string>
     <string name="detail_ratings_only_you">Solo tú ves estas valoraciones. Los demás solo ven la media.</string>
+    <string name="user_profile_favorites">Favoritos</string>
+    <string name="user_profile_favorites_none">Aún no tiene favoritos.</string>
+    <string name="user_profile_favorites_none_own">Ninguno de sus favoritos es receta tuya.</string>
+    <string name="favorites_sort_latest">Último añadido</string>
+    <string name="favorites_sort_own">Propio</string>
+    <string name="favorites_sort_fame">Fama</string>
     <string name="rating_yours">Tu valoración</string>
     <string name="rating_private_note">Solo %1$s verá tu valoración y tu comentario. Los demás ven la media.</string>
     <string name="rating_sign_in">Inicia sesión para valorar esta receta.</string>
     <string name="rating_none_yet">Aún sin valoraciones.</string>
-    <string name="rating_once_note">Solo puedes valorar una vez y no se puede editar.</string>
+    <string name="rating_once_note">Solo puedes valorar una vez, pero luego puedes cambiar tu valoración.</string>
+    <string name="rating_edit">Editar</string>
+    <string name="rating_edit_title">Editar valoración</string>
+    <string name="rating_edit_note">La media se actualiza con tus nuevas estrellas.</string>
+    <string name="rating_edited_on">Editada el %1$s</string>
+    <string name="msg_rating_edited">Valoración actualizada</string>
+    <string name="msg_rating_edit_failed">No se pudo actualizar la valoración</string>
+    <string name="msg_rating_gone">El autor de la receta borró tu valoración. Puedes volver a valorar.</string>
     <string name="msg_rating_sent">Valoración enviada</string>
     <string name="msg_rating_already">Ya habías valorado esta receta</string>
     <string name="msg_rating_failed">No se pudo enviar la valoración</string>
@@ -854,4 +911,10 @@
     <!-- Tablet (#67) -->
     <string name="recipes_pick_title">Elige una receta</string>
     <string name="recipes_pick_message">Toca un cóctel de la lista para ver aquí su receta.</string>
+
+    <!-- Aviso de nueva versión (GitHub Releases) -->
+    <string name="update_title">Nueva versión disponible</string>
+    <string name="update_message">Ya puedes descargar BarCraft %1$s. Tienes instalada la %2$s.</string>
+    <string name="update_download">Descargar</string>
+    <string name="update_later">Ahora no</string>
 </resources>

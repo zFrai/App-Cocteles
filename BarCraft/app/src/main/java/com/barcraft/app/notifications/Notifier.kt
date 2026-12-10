@@ -41,12 +41,17 @@ class Notifier(private val context: Context) {
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
             )
 
-    fun message(room: ChatRoom, myUid: String) = show(
+    /** [title] permite usar el apodo privado que le he puesto a la otra persona. */
+    fun message(room: ChatRoom, myUid: String, title: String = room.otherName(myUid)) =
+        message(room.id, title, room.lastMessage)
+
+    /** Mensaje nuevo en un chat; también lo usan los avisos del servidor (PushService). */
+    fun message(roomId: String, title: String, preview: String) = show(
         channel = CHANNEL_MESSAGES,
-        id = "chat:${room.id}",
-        title = room.otherName(myUid),
-        text = room.lastMessage.ifBlank { context.getString(R.string.notif_new_message) },
-        route = Routes.chat(room.id)
+        id = "chat:$roomId",
+        title = title,
+        text = preview.ifBlank { context.getString(R.string.notif_new_message) },
+        route = Routes.chat(roomId)
     )
 
     fun follower(followerId: String, name: String, pending: Boolean) = show(
@@ -57,12 +62,16 @@ class Notifier(private val context: Context) {
         route = Routes.user(followerId)
     )
 
-    fun comments(post: Post, added: Int) = show(
+    fun comments(post: Post, added: Int) =
+        comments(post.id, added, post.text.take(PREVIEW_CHARS).ifBlank { post.cocktailName })
+
+    /** Comentarios nuevos en una publicación mía; también los usan los avisos del servidor. */
+    fun comments(postId: String, added: Int, preview: String) = show(
         channel = CHANNEL_POSTS,
-        id = "post:${post.id}",
+        id = "post:$postId",
         title = context.resources.getQuantityString(R.plurals.notif_new_comments_title, added, added),
-        text = post.text.take(PREVIEW_CHARS).ifBlank { post.cocktailName },
-        route = Routes.post(post.id)
+        text = preview.take(PREVIEW_CHARS),
+        route = Routes.post(postId)
     )
 
     @SuppressLint("MissingPermission") // canNotify() lo comprueba justo antes

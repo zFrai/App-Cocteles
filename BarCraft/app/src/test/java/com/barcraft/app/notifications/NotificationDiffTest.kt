@@ -45,6 +45,12 @@ class NotificationDiffTest {
         assertTrue(NotificationDiff.newMessages(marks, listOf(room("a", "otro", 5)), yo, null).isEmpty())
     }
 
+    @Test fun noAvisaDeSilenciadosNiRestringidos() {
+        val marks = mapOf("a" to 5L)
+        assertTrue(NotificationDiff.newMessages(marks, listOf(room("a", "otro", 9)), yo, null, silenced = setOf("otro")).isEmpty())
+        assertEquals(1, NotificationDiff.newMessages(marks, listOf(room("a", "otro", 9)), yo, null, silenced = setOf("nadie")).size)
+    }
+
     @Test fun conversacionNuevaAvisa() {
         assertEquals(1, NotificationDiff.newMessages(emptyMap(), listOf(room("b", "otro", 1)), yo, null).size)
     }

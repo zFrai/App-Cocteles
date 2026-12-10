@@ -16,6 +16,9 @@ import kotlinx.coroutines.tasks.await
 /** Ya habías valorado esta receta: solo se puede una vez. */
 class AlreadyRatedException : IllegalStateException("Ya has valorado esta receta")
 
+/** Se quería editar una valoración que el autor de la receta ya había borrado. */
+class RatingGoneException : IllegalStateException("La valoración ya no existe")
+
 /**
  * Valoraciones de las recetas de Comunidad (#120).
  *
@@ -37,6 +40,10 @@ class RecipeRatingRepository(private val db: FirebaseFirestore) {
 
     fun observeStats(authorId: String, recipeId: String): Flow<RatingStats> =
         stats(authorId, recipeId).snapshotFlow().map { it.toStats() }
+
+    /** La media de una receta, una sola vez (para ordenar Favoritos por fama, #119). */
+    suspend fun getStats(authorId: String, recipeId: String): RatingStats =
+        stats(authorId, recipeId).get().await().toStats()
 
     /** Mi valoración de esta receta, o null si aún no he valorado. */
     fun observeMine(authorId: String, recipeId: String, myUid: String): Flow<RecipeRating?> =
@@ -70,6 +77,32 @@ class RecipeRatingRepository(private val db: FirebaseFirestore) {
         }.await()
     }
 
+    /**
+     * Cambio las estrellas y el comentario de mi valoración (#62). La media se recalcula a la vez y la
+     * fecha original se conserva. Si mientras tanto el autor la borró, no se crea otra.
+     */
+    suspend fun edit(me: UserProfile, authorId: String, recipeId: String, stars: Int, comment: String) {
+        val statsRef = stats(authorId, recipeId)
+        val voteRef = votes(authorId, recipeId).document(me.uid)
+        val safeStars = RecipeRating.clampStars(stars)
+        db.runTransaction { tx ->
+            val vote = tx.get(voteRef)
+            if (!vote.exists()) throw RatingGoneException()
+            val oldStars = vote.getLong("stars")?.toInt() ?: 0
+            val next = tx.get(statsRef).toStats().replace(oldStars, safeStars)
+            tx.update(
+                voteRef, mapOf(
+                    "voterName" to me.name.take(MAX_NAME),
+                    "stars" to safeStars,
+                    "comment" to comment.trim().take(RecipeRating.MAX_COMMENT),
+                    "editedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            tx.set(statsRef, next.toMap(lastRemoved = ""))
+            null
+        }.await()
+    }
+
     /** El autor de la receta (o un Admin) borra una valoración; la media se recalcula a la vez. */
     suspend fun delete(authorId: String, recipeId: String, voterId: String) {
         val statsRef = stats(authorId, recipeId)
@@ -96,7 +129,8 @@ class RecipeRatingRepository(private val db: FirebaseFirestore) {
         voterName = getString("voterName").orEmpty(),
         stars = getLong("stars")?.toInt() ?: 0,
         comment = getString("comment").orEmpty(),
-        createdAt = getTimestamp("createdAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toDate()?.time ?: 0L
+        createdAt = getTimestamp("createdAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toDate()?.time ?: 0L,
+        editedAt = getTimestamp("editedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toDate()?.time ?: 0L
     )
 
     private companion object {

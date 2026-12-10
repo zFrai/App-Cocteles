@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.AlertDialog
@@ -39,6 +40,7 @@ import com.barcraft.app.model.RatingStats
 import com.barcraft.app.model.RecipeRating
 import com.barcraft.app.model.UserProfile
 import com.barcraft.app.repository.AlreadyRatedException
+import com.barcraft.app.repository.RatingGoneException
 import com.barcraft.app.ui.components.FitText
 import com.barcraft.app.ui.components.SectionCard
 import com.barcraft.app.ui.components.StarRating
@@ -91,6 +93,21 @@ class RecipeRatingViewModel(
                 }
         }
     }
+
+    /** Cambia mi valoración (#62); la media se recalcula. */
+    fun edit(stars: Int, comment: String) {
+        val me = me ?: return
+        viewModelScope.launch {
+            runCatching { ratings.edit(me, authorId, recipeId, stars, comment) }
+                .onSuccess { _messages.emit(Txt.get(R.string.msg_rating_edited)) }
+                .onFailure { e ->
+                    _messages.emit(
+                        if (e is RatingGoneException) Txt.get(R.string.msg_rating_gone)
+                        else Txt.get(R.string.msg_rating_edit_failed)
+                    )
+                }
+        }
+    }
 }
 
 /** Valoraciones recibidas en una receta mía (las ve solo su autor). */
@@ -120,6 +137,7 @@ class ReceivedRatingsViewModel(
 /**
  * Tarjeta de valoraciones en el detalle de una receta de Comunidad: la media, mi valoración si ya
  * la hice, o el botón para valorar. [onRate] es null si no puedo valorar (sin cuenta, mi receta...).
+ * [onEdit] abre el diálogo para cambiar mi valoración (#62); null si no se puede.
  */
 @Composable
 fun CommunityRatingCard(
@@ -127,7 +145,8 @@ fun CommunityRatingCard(
     mine: RecipeRating?,
     authorName: String,
     signedIn: Boolean,
-    onRate: (() -> Unit)?
+    onRate: (() -> Unit)?,
+    onEdit: (() -> Unit)? = null
 ) {
     SectionCard {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -138,7 +157,14 @@ fun CommunityRatingCard(
                         Text(stringResource(R.string.rating_yours), style = MaterialTheme.typography.labelLarge)
                         Spacer(Modifier.width(8.dp))
                         StarRating(mine.stars.toFloat(), starSize = 16.dp)
+                        Spacer(Modifier.weight(1f))
+                        if (onEdit != null) TextButton(onClick = onEdit) {
+                            Icon(Icons.Outlined.Edit, null)
+                            Spacer(Modifier.width(6.dp))
+                            FitText(stringResource(R.string.rating_edit))
+                        }
                     }
+                    if (mine.comment.isNotBlank()) Text(mine.comment, style = MaterialTheme.typography.bodyMedium)
                     PrivateNote(stringResource(R.string.rating_private_note, authorName))
                 }
                 onRate != null -> {
@@ -192,7 +218,11 @@ fun ReceivedRatingRow(r: RecipeRating, onDelete: (() -> Unit)?) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(r.voterName, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                if (r.createdAt > 0) Text(DateUtils.date(r.createdAt), style = MaterialTheme.typography.labelSmall)
+                if (r.createdAt > 0) Text(
+                    if (r.editedAt > 0) stringResource(R.string.rating_edited_on, DateUtils.date(r.editedAt))
+                    else DateUtils.date(r.createdAt),
+                    style = MaterialTheme.typography.labelSmall
+                )
             }
             StarRating(r.stars.toFloat(), starSize = 14.dp)
             if (r.comment.isNotBlank()) Text(r.comment, style = MaterialTheme.typography.bodyMedium)
@@ -203,16 +233,23 @@ fun ReceivedRatingRow(r: RecipeRating, onDelete: (() -> Unit)?) {
     }
 }
 
-/** Diálogo para valorar: estrellas y comentario. El nombre sale del perfil. */
+/**
+ * Diálogo para valorar: estrellas y comentario. El nombre sale del perfil.
+ * Con [editing] se abre con mi valoración para cambiarla (#62).
+ */
 @Composable
-fun RateRecipeDialog(onDismiss: () -> Unit, onSubmit: (stars: Int, comment: String) -> Unit) {
-    var stars by rememberSaveable { mutableIntStateOf(5) }
-    var comment by rememberSaveable { mutableStateOf("") }
+fun RateRecipeDialog(
+    onDismiss: () -> Unit,
+    onSubmit: (stars: Int, comment: String) -> Unit,
+    editing: RecipeRating? = null
+) {
+    var stars by rememberSaveable { mutableIntStateOf(editing?.stars ?: 5) }
+    var comment by rememberSaveable { mutableStateOf(editing?.comment ?: "") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Outlined.StarOutline, null) },
-        title = { Text(stringResource(R.string.rating_add_title)) },
+        title = { Text(stringResource(if (editing != null) R.string.rating_edit_title else R.string.rating_add_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
@@ -226,13 +263,17 @@ fun RateRecipeDialog(onDismiss: () -> Unit, onSubmit: (stars: Int, comment: Stri
                     minLines = 2, modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    stringResource(R.string.rating_once_note),
+                    stringResource(if (editing != null) R.string.rating_edit_note else R.string.rating_once_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         },
-        confirmButton = { Button(onClick = { onSubmit(stars, comment) }) { FitText(stringResource(R.string.action_send)) } },
+        confirmButton = {
+            Button(onClick = { onSubmit(stars, comment) }) {
+                FitText(stringResource(if (editing != null) R.string.action_save else R.string.action_send))
+            }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { FitText(stringResource(R.string.action_cancel)) } }
     )
 }

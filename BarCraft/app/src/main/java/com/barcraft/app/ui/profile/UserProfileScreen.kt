@@ -3,6 +3,7 @@
 package com.barcraft.app.ui.profile
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -48,7 +49,9 @@ import com.barcraft.app.model.ReportSubject
 import com.barcraft.app.model.ReportTarget
 import com.barcraft.app.ui.social.rememberContentReport
 import androidx.compose.material.icons.outlined.Flag
+import com.barcraft.app.model.FavoriteSort
 import com.barcraft.app.model.FollowState
+import com.barcraft.app.model.SharedRecipe
 import com.barcraft.app.model.UserProfile
 import com.barcraft.app.ui.chat.PeopleViewModel
 import com.barcraft.app.ui.chat.Person
@@ -58,6 +61,10 @@ import com.barcraft.app.ui.components.LoadingBox
 import com.barcraft.app.ui.components.RoleBadge
 import com.barcraft.app.ui.components.SectionCard
 import com.barcraft.app.ui.components.UserAvatar
+import com.barcraft.app.ui.effects.NeonFlashText
+import com.barcraft.app.ui.motion.bokehBackground
+import com.barcraft.app.ui.motion.neonRing
+import com.barcraft.app.ui.effects.userNeon
 import com.barcraft.app.ui.navigation.LocalAppSession
 import com.barcraft.app.utils.appViewModel
 
@@ -68,9 +75,15 @@ import com.barcraft.app.utils.appViewModel
 fun canSeeProfile(viewer: UserProfile, person: Person): Boolean =
     !person.profile.privateAccount || person.iFollow == FollowState.FOLLOWING || viewer.isAdmin
 
-/** Perfil de otra persona: foto, descripción, redes y local donde trabaja. */
+/** Perfil de otra persona: foto, descripción, redes, local donde trabaja y sus Favoritos (#119). */
 @Composable
-fun UserProfileScreen(uid: String, onBack: () -> Unit, onOpenChat: (roomId: String) -> Unit) {
+fun UserProfileScreen(
+    uid: String,
+    onBack: () -> Unit,
+    onOpenChat: (roomId: String) -> Unit,
+    /** Abrir una receta de sus Favoritos (#119). */
+    onOpenRecipe: (SharedRecipe) -> Unit = {}
+) {
     val me = LocalAppSession.current.profile ?: return
     val vm = appViewModel(key = "people_profile_${me.uid}") { PeopleViewModel(it, me) }
     val people by vm.state.collectAsStateWithLifecycle()
@@ -78,6 +91,13 @@ fun UserProfileScreen(uid: String, onBack: () -> Unit, onOpenChat: (roomId: Stri
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
     val person = people.byUid(uid)
     val report = rememberContentReport(snackbar, onLogin = {})
+    // Favoritos (#119): se leen solo si se puede ver el perfil completo (las reglas también lo exigen).
+    val canSee = person != null && !person.blocked && canSeeProfile(me, person)
+    val favVm = if (canSee) appViewModel(key = "profile_favs_${uid}_${me.uid}") {
+        ProfileFavoritesViewModel(it, uid, me.uid)
+    } else null
+    val favorites = favVm?.favorites?.collectAsStateWithLifecycle()?.value
+    val favSort = favVm?.sort?.collectAsStateWithLifecycle()?.value ?: FavoriteSort.LATEST
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -129,6 +149,13 @@ fun UserProfileScreen(uid: String, onBack: () -> Unit, onOpenChat: (roomId: Stri
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
+                    if (favVm != null) profileFavorites(
+                        favorites = favorites,
+                        sort = favSort,
+                        canFilter = FavoriteSort.canFilter(me),
+                        onSort = favVm::setSort,
+                        onOpen = onOpenRecipe
+                    )
                 } else item {
                     SectionCard {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -149,11 +176,23 @@ fun UserProfileScreen(uid: String, onBack: () -> Unit, onOpenChat: (roomId: Stri
 @Composable
 private fun ProfileHeader(person: Person) {
     val p = person.profile
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        UserAvatar(p.name, size = 96.dp, uid = p.uid, photoId = p.photoId)
-        Spacer(Modifier.height(12.dp))
+    val neon = userNeon(p.name)
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        Modifier
+            .fillMaxWidth()
+            // Luces de bar desenfocadas detrás de la cabecera, con el color de esta persona.
+            .bokehBackground(listOf(neon, scheme.primary, scheme.tertiary)),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // Aro de neón girando alrededor del avatar, en todos los perfiles, del color del usuario.
+        Box(Modifier.padding(10.dp).neonRing(listOf(neon, scheme.tertiary, neon, scheme.primary))) {
+            UserAvatar(p.name, size = 96.dp, uid = p.uid, photoId = p.photoId)
+        }
+        Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(p.name, style = MaterialTheme.typography.headlineSmall)
+            // El nombre destella en neón (su color) al entrar en el perfil.
+            NeonFlashText(p.name, color = userNeon(p.name), style = MaterialTheme.typography.headlineSmall)
             if (p.privateAccount) {
                 Spacer(Modifier.width(6.dp))
                 Icon(Icons.Outlined.Lock, stringResource(R.string.person_private_account), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)

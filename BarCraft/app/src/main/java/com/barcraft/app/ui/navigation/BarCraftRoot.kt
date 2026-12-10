@@ -11,14 +11,28 @@ import com.barcraft.app.ui.motion.NavMotion
 import androidx.compose.ui.res.stringResource
 import com.barcraft.app.R
 import com.barcraft.app.ui.components.FitText
+import com.barcraft.app.ui.effects.LiquidOverlay
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.Alignment
+import com.barcraft.app.ui.effects.cocktailColors
+import com.barcraft.app.ui.effects.liquidDrops
+import com.barcraft.app.ui.effects.rememberLiquidState
+import com.barcraft.app.ui.effects.tapSparks
+import com.barcraft.app.ui.theme.LocalDynamicEffects
+import com.barcraft.app.ui.theme.LocalLiquidEnabled
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -67,6 +81,7 @@ import com.barcraft.app.ui.social.SharedRecipeScreen
 import com.barcraft.app.utils.IncomingShare
 import com.barcraft.app.notifications.NotificationRoute
 import com.barcraft.app.utils.appViewModel
+import com.barcraft.app.update.UpdatePrompt
 
 /** Punto de entrada de la interfaz: decide entre login, bloqueo o la app. */
 @Composable
@@ -74,7 +89,23 @@ fun BarCraftRoot() {
     val sessionVm = appViewModel { SessionViewModel(it) }
     val state by sessionVm.state.collectAsStateWithLifecycle()
     val clientView by sessionVm.clientView.collectAsStateWithLifecycle()
+    val dynamicProfile by sessionVm.dynamicProfile.collectAsStateWithLifecycle()
+    val solidityOn by sessionVm.solidityEnabled.collectAsStateWithLifecycle()
 
+    // Animaciones decorativas según la vista: siempre en la de Cliente (y en login, bloqueo...),
+    // en la de Barman solo con "Perfil dinámico".
+    val effects = when (val s = state) {
+        is SessionState.Local -> dynamicEffectsFor(viewFor(null, clientView, s.firebaseEnabled), dynamicProfile)
+        is SessionState.SignedIn -> dynamicEffectsFor(viewFor(s.profile.role, clientView), dynamicProfile)
+        else -> true
+    }
+
+    CompositionLocalProvider(
+        LocalDynamicEffects provides effects,
+        LocalLiquidEnabled provides (effects && solidityOn)
+    ) {
+    // Chispazo de neón en cada pulsación, en toda la app (login incluido).
+    Box(Modifier.fillMaxSize().then(if (effects) Modifier.tapSparks() else Modifier)) {
     when (val s = state) {
         SessionState.Loading -> SessionLoadingScreen(onLogout = sessionVm::logout)
         SessionState.SignedOut -> AuthFlow(onContinueAsGuest = sessionVm::continueAsGuest)
@@ -100,6 +131,10 @@ fun BarCraftRoot() {
             )
         }
     }
+    // Aviso de versión nueva en GitHub Releases: en cualquier pantalla y sin cuenta; sin red no sale nada.
+    UpdatePrompt()
+    }
+    }
 }
 
 @Composable
@@ -118,21 +153,18 @@ private fun MainScaffoldFor(session: AppSession, onLogin: () -> Unit, onLogout: 
     val tabs = TopDestination.forView(session.view)
     val showBottomBar = tabs.any { tab -> current?.hierarchy?.any { it.route == tab.route } == true }
 
+    // Cóctel de la barra inferior: se mueve con el móvil y salpica gotas al agitarlo. Sin líquido
+    // (Solidez apagada o sin animaciones) no se crea: ni sensor ni bucle de fotogramas.
+    val liquid = if (LocalLiquidEnabled.current) rememberLiquidState(enabled = showBottomBar) else null
+    val cocktail = cocktailColors()
+
     CompositionLocalProvider(LocalAppSession provides session) {
+        Box(Modifier.fillMaxSize().then(if (liquid != null) Modifier.liquidDrops(liquid, cocktail) else Modifier)) {
         Scaffold(
+            // La barra real va por encima (abajo); aquí solo se reserva su hueco, sin fondo ni borde.
             bottomBar = {
                 if (showBottomBar) {
-                    NavigationBar {
-                        tabs.forEach { tab ->
-                            val selected = current?.hierarchy?.any { it.route == tab.route } == true
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { nav.navigateToTab(tab.route) },
-                                icon = { Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null) },
-                                label = { FitText(stringResource(tab.labelRes)) }
-                            )
-                        }
-                    }
+                    Spacer(Modifier.fillMaxWidth().navigationBarsPadding().height(CocktailNavBarHeight))
                 }
             }
         ) { padding ->
@@ -141,6 +173,22 @@ private fun MainScaffoldFor(session: AppSession, onLogin: () -> Unit, onLogout: 
             Box(Modifier.fillMaxSize().padding(bottom).consumeWindowInsets(bottom)) {
                 AppNavHost(nav, session, onLogin, onLogout)
             }
+        }
+        if (showBottomBar) {
+            // Cóctel a pantalla completa: se queda en la parte de abajo de verdad aunque gires el móvil.
+            val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            if (liquid != null) LiquidOverlay(liquid, depth = CocktailNavBarHeight + navInset, modifier = Modifier.fillMaxSize())
+            CocktailNavBar(
+                tabs = tabs,
+                isSelected = { tab -> current?.hierarchy?.any { it.route == tab.route } == true },
+                onSelect = { tab -> nav.navigateToTab(tab.route) },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .height(CocktailNavBarHeight)
+            )
+        }
         }
     }
 }
@@ -354,7 +402,8 @@ private fun AppNavHost(
                 UserProfileScreen(
                     uid = entry.arguments?.getString("uid").orEmpty(),
                     onBack = { nav.popBackStack() },
-                    onOpenChat = { roomId -> nav.navigate(Routes.chat(roomId)) }
+                    onOpenChat = { roomId -> nav.navigate(Routes.chat(roomId)) },
+                    onOpenRecipe = { nav.navigate(Routes.sharedRecipe(it.authorId, it.id)) }
                 )
             }
         }

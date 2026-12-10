@@ -591,7 +591,7 @@ val TormentaScheme: ColorScheme = darkColorScheme(
 /**
  * Noche (#124): ocio nocturno, fondo casi negro con acentos neón (rosa, cian y violeta).
  * Los acentos son tono 80 sobre fondos de tono 5-20, así el texto se lee con letra grande.
- * Es el tema fijo de los comensales: no hay versión clara.
+ * Su versión clara es [DiaScheme].
  */
 val NocheScheme: ColorScheme = darkColorScheme(
     primary = Color(0xFFFFABEE),
@@ -623,4 +623,40 @@ val NocheScheme: ColorScheme = darkColorScheme(
     onError = Color(0xFF690005),
     errorContainer = Color(0xFF93000A),
     onErrorContainer = Color(0xFFFFDAD6)
+)
+
+/**
+ * Día: versión clara de [NocheScheme]. Mismos acentos neón (rosa, cian y violeta) en tono 40
+ * sobre un blanco rosado, para que se lean de día.
+ */
+val DiaScheme: ColorScheme = lightColorScheme(
+    primary = Color(0xFF9C2A97),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFFFD7F4),
+    onPrimaryContainer = Color(0xFF3A0039),
+    secondary = Color(0xFF00696F),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFA2EEFF),
+    onSecondaryContainer = Color(0xFF002023),
+    tertiary = Color(0xFF6750A4),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFE9DDFF),
+    onTertiaryContainer = Color(0xFF22005D),
+    background = Color(0xFFFFF7FC),
+    onBackground = Color(0xFF1F1A22),
+    surface = Color(0xFFFFF7FC),
+    onSurface = Color(0xFF1F1A22),
+    surfaceVariant = Color(0xFFEDDFEE),
+    onSurfaceVariant = Color(0xFF4E4352),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFFBF0F8),
+    surfaceContainer = Color(0xFFF5EAF3),
+    surfaceContainerHigh = Color(0xFFEFE4ED),
+    surfaceContainerHighest = Color(0xFFE9DEE8),
+    outline = Color(0xFF7F7383),
+    outlineVariant = Color(0xFFD0C3D3),
+    error = Color(0xFFBA1A1A),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFFFDAD6),
+    onErrorContainer = Color(0xFF410002)
 )

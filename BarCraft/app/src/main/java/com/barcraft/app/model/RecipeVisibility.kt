@@ -6,7 +6,7 @@ import com.barcraft.app.utils.Txt
 
 /**
  * Quién puede ver una receta. Se guarda como texto en Room (`cocktails.visibility`) y en Firestore
- * (`users/{uid}/recipes/{id}.visibility`). Las privadas no se suben.
+ * (`users/{uid}/recipes/{id}.visibility`). Todas se suben; las privadas solo las lee su dueño.
  */
 enum class RecipeVisibility(val id: String, @StringRes val labelRes: Int, @StringRes val descriptionRes: Int) {
     PRIVATE("private", R.string.visibility_private, R.string.visibility_private_desc),

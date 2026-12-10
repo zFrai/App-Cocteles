@@ -28,6 +28,8 @@ class MainActivity : FragmentActivity() {
 
         setContent {
             val theme by container.settings.theme.collectAsStateWithLifecycle()
+            val solidity by container.settings.solidity.collectAsStateWithLifecycle()
+            val solidityOn by container.settings.solidityEnabled.collectAsStateWithLifecycle()
 
             // Iconos de la barra de estado legibles en temas claros y oscuros.
             DisposableEffect(theme) {
@@ -40,7 +42,8 @@ class MainActivity : FragmentActivity() {
                 onDispose { }
             }
 
-            BarCraftTheme(theme) {
+            // Con Solidez apagada todo es sólido, como antes de existir el control.
+            BarCraftTheme(theme, if (solidityOn) solidity else 1f) {
                 BarCraftRoot()
             }
         }

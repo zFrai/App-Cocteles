@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PersonSearch
 import androidx.compose.material3.Badge
@@ -124,7 +125,9 @@ fun ChatListScreen(
                             actionLabel = stringResource(R.string.chats_find_people), onAction = onFindPeople
                         )
                         else -> {
-                            // Favoritos arriba, luego por último mensaje. Los bloqueados no se muestran aquí.
+                            // Favoritos arriba, luego por último mensaje. Los bloqueados no se muestran aquí
+                            // y los restringidos van al final, en su propia sección.
+                            val settings = people.settings
                             val sorted = list
                                 .filter { people.byUid(it.otherId(me.uid))?.blocked != true }
                                 .sortedWith(
@@ -132,37 +135,16 @@ fun ChatListScreen(
                                         people.byUid(it.otherId(me.uid))?.favorite == true
                                     }.thenByDescending { it.updatedAt }
                                 )
+                            val (restrictedRooms, normalRooms) = sorted.partition { it.otherId(me.uid) in settings.restricted }
                             LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
-                                items(sorted, key = { it.id }) { room ->
-                                    val name = room.otherName(me.uid)
-                                    val fav = people.byUid(room.otherId(me.uid))?.favorite == true
-                                    ListItem(
-                                        leadingContent = { UserAvatar(name, uid = room.otherId(me.uid)) },
-                                        headlineContent = {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Text(name, style = MaterialTheme.typography.titleMedium)
-                                                if (fav) {
-                                                    Spacer(Modifier.width(4.dp))
-                                                    Icon(Icons.Filled.Star, stringResource(R.string.cocktail_favorite), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-                                                }
-                                            }
-                                        },
-                                        supportingContent = {
-                                            Text(
-                                                when {
-                                                    room.isBlocked -> stringResource(R.string.chats_room_blocked)
-                                                    room.lastMessage.isBlank() -> stringResource(R.string.chats_say_hi)
-                                                    room.lastSenderId == me.uid -> stringResource(R.string.chats_last_message_mine, room.lastMessage)
-                                                    else -> room.lastMessage
-                                                },
-                                                maxLines = 1, overflow = TextOverflow.Ellipsis
-                                            )
-                                        },
-                                        trailingContent = {
-                                            if (room.lastMessage.isNotBlank()) Text(DateUtils.relative(room.updatedAt), style = MaterialTheme.typography.labelSmall)
-                                        },
-                                        modifier = Modifier.clickable { onOpenRoom(room.id) }
-                                    )
+                                items(normalRooms, key = { it.id }) { room ->
+                                    RoomRow(room, me.uid, people, onOpenRoom)
+                                }
+                                if (restrictedRooms.isNotEmpty()) {
+                                    item(key = "restricted_header") { SubHeader(stringResource(R.string.chats_restricted_section)) }
+                                    items(restrictedRooms, key = { it.id }) { room ->
+                                        RoomRow(room, me.uid, people, onOpenRoom)
+                                    }
                                 }
                             }
                         }
@@ -207,6 +189,46 @@ fun ChatListScreen(
             }
         }
     }
+}
+
+/** Una conversación de la lista. Con apodo, se ve el apodo (solo lo ve quien lo puso). */
+@Composable
+private fun RoomRow(room: com.barcraft.app.model.ChatRoom, myUid: String, people: PeopleState, onOpenRoom: (String) -> Unit) {
+    val otherUid = room.otherId(myUid)
+    val name = people.settings.displayName(otherUid, room.otherName(myUid))
+    val fav = people.byUid(otherUid)?.favorite == true
+    val muted = people.settings.isSilenced(otherUid)
+    ListItem(
+        leadingContent = { UserAvatar(room.otherName(myUid), uid = otherUid) },
+        headlineContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (fav) {
+                    Spacer(Modifier.width(4.dp))
+                    Icon(Icons.Filled.Star, stringResource(R.string.cocktail_favorite), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                }
+                if (muted) {
+                    Spacer(Modifier.width(4.dp))
+                    Icon(Icons.Outlined.NotificationsOff, stringResource(R.string.chat_muted_icon), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                }
+            }
+        },
+        supportingContent = {
+            Text(
+                when {
+                    room.isBlocked -> stringResource(R.string.chats_room_blocked)
+                    room.lastMessage.isBlank() -> stringResource(R.string.chats_say_hi)
+                    room.lastSenderId == myUid -> stringResource(R.string.chats_last_message_mine, room.lastMessage)
+                    else -> room.lastMessage
+                },
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+        },
+        trailingContent = {
+            if (room.lastMessage.isNotBlank()) Text(DateUtils.relative(room.updatedAt), style = MaterialTheme.typography.labelSmall)
+        },
+        modifier = Modifier.clickable { onOpenRoom(room.id) }
+    )
 }
 
 @Composable

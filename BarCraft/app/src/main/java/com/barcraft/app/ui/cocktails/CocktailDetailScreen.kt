@@ -92,6 +92,7 @@ import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.material.icons.automirrored.outlined.Send
 import com.barcraft.app.utils.appViewModel
+import com.barcraft.app.ui.theme.solidMenuColor
 
 @Composable
 fun CocktailDetailScreen(
@@ -148,7 +149,7 @@ fun CocktailDetailScreen(
                         IconButton(onClick = { onEdit(c.id) }) { Icon(Icons.Outlined.Edit, stringResource(R.string.action_edit)) }
                         Box {
                             IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.action_more)) }
-                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = MaterialTheme.colorScheme.solidMenuColor) {
                                 if (Permissions.canPublishPosts(session.profile?.role)) DropdownMenuItem(
                                     text = { FitText(stringResource(R.string.detail_share_community)) },
                                     leadingIcon = { Icon(Icons.Outlined.Share, null) },

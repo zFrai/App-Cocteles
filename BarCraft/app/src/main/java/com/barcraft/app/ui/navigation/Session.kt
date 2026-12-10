@@ -9,6 +9,7 @@ import com.barcraft.app.AppContainer
 import com.barcraft.app.model.Role
 import com.barcraft.app.model.UserProfile
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -46,6 +47,13 @@ fun viewFor(role: Role?, clientViewChosen: Boolean, firebaseEnabled: Boolean = t
     (role == Role.BARMAN || role == Role.ADMIN) && !clientViewChosen -> AppView.BARMAN
     else -> AppView.CLIENTE
 }
+
+/**
+ * Animaciones decorativas: siempre en la Vista Cliente (comensales, invitados y Barman/Admin
+ * mirando como cliente); en la Vista Barman solo con "Perfil dinámico" activado.
+ */
+fun dynamicEffectsFor(view: AppView, dynamicProfile: Boolean): Boolean =
+    view == AppView.CLIENTE || dynamicProfile
 
 /** Datos de sesión que cualquier pantalla puede leer. */
 data class AppSession(
@@ -125,12 +133,24 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
     /** Barman o Admin viendo la app como Cliente. */
     val clientView: StateFlow<Boolean> = container.settings.clientView
 
+    /** "Perfil dinámico" de Barman y Admin. */
+    val dynamicProfile: StateFlow<Boolean> = container.settings.dynamicProfile
+
+    /** Interruptor de Solidez: apagado quita el cóctel líquido. */
+    val solidityEnabled: StateFlow<Boolean> = container.settings.solidityEnabled
+
 
     /** Sale del modo invitado para ir a la pantalla de inicio de sesión. */
     fun goToLogin() = container.settings.setGuestMode(false)
 
     fun logout() {
         container.settings.setGuestMode(false)
-        if (container.firebaseEnabled) container.authRepository.logout()
+        if (!container.firebaseEnabled) return
+        val uid = container.authRepository.currentUid
+        viewModelScope.launch {
+            // Este móvil deja de recibir avisos de la cuenta (#115); sin conexión no se espera más de 3 s.
+            if (uid != null) withTimeoutOrNull(3_000) { runCatching { container.pushTokenRepository.unregister(uid) } }
+            container.authRepository.logout()
+        }
     }
 }
