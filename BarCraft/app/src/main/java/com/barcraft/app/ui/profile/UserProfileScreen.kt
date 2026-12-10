@@ -2,7 +2,7 @@
 
 package com.barcraft.app.ui.profile
 
-import com.barcraft.app.ui.motion.discSpin
+import com.barcraft.app.ui.motion.coinSpin
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -188,8 +188,8 @@ private fun ProfileHeader(person: Person) {
     ) {
         // Aro de neón girando alrededor del avatar, en todos los perfiles, del color del usuario.
         Box(Modifier.padding(10.dp).neonRing(listOf(neon, scheme.tertiary, neon, scheme.primary))) {
-            // Disco (#204): arrastrar la foto a un lado la hace girar como un vinilo.
-            UserAvatar(p.name, size = 96.dp, uid = p.uid, photoId = p.photoId, modifier = Modifier.discSpin())
+            // Moneda (#204): arrastrar la foto a un lado la hace girar como una moneda.
+            UserAvatar(p.name, size = 96.dp, uid = p.uid, photoId = p.photoId, modifier = Modifier.coinSpin())
         }
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {

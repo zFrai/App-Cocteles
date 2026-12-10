@@ -95,4 +95,20 @@ class EffectsTest {
         repeat(200) { state.step(0.016f) }
         assertEquals(1f, state.flat, 0.01f)
     }
+
+    @Test
+    fun monedaDelPerfil_haceOndasSoloConElLiquidoPlano() {
+        val dePie = LiquidState()
+        dePie.rippleFrom(100f, 200f, 1f)
+        assertTrue(dePie.coinRipples.isEmpty())
+
+        val tumbado = LiquidState()
+        tumbado.flatTarget = 1f
+        repeat(200) { tumbado.step(0.016f) }
+        tumbado.rippleFrom(100f, 200f, 1f)
+        assertEquals(1, tumbado.coinRipples.size)
+        // Seguidas no se amontonan: como mucho una cada 220 ms.
+        tumbado.rippleFrom(100f, 200f, 1f)
+        assertEquals(1, tumbado.coinRipples.size)
+    }
 }

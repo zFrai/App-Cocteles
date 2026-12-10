@@ -21,6 +21,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -52,6 +55,18 @@ import com.barcraft.app.ui.theme.LocalSurfaceAlpha
 class LiquidDrop(val x: Float, val y: Float, val radiusDp: Float, val seed: Int, val born: Long)
 
 private const val DROP_LIFE_MS = 1800L
+
+/** Onda que levanta la moneda del perfil al girar sobre el líquido plano (#204). Posición en px de la ventana. */
+@Immutable
+class CoinRipple(val x: Float, val y: Float, val strength: Float, val born: Long)
+
+private const val COIN_RIPPLE_LIFE_MS = 1600L
+
+/**
+ * Líquido de las pestañas, para que otras pantallas puedan tocarlo (la moneda del perfil levanta
+ * ondas en él). Null si no hay líquido (Solidez apagada, sin efectos o fuera de las pestañas).
+ */
+val LocalLiquidState = compositionLocalOf<LiquidState?> { null }
 
 /**
  * Estado del líquido de la barra inferior, con física de líquido:
@@ -102,6 +117,23 @@ class LiquidState {
     var tiltY by mutableFloatStateOf(0f)
         private set
 
+    /** Ondas de la moneda del perfil (easter egg de #204). Solo con el líquido plano. */
+    val coinRipples = mutableStateListOf<CoinRipple>()
+    private var lastCoinRipple = -100_000L
+
+    /**
+     * Una moneda gira en ([x], [y]) (px de la ventana): si el móvil está tumbado y el líquido cubre
+     * la pantalla, salen ondas desde ahí. [strength] 0..1 según lo rápido que gira.
+     */
+    fun rippleFrom(x: Float, y: Float, strength: Float) {
+        if (flat < 0.8f) return
+        val now = SystemClock.uptimeMillis()
+        if (now - lastCoinRipple < 220) return
+        lastCoinRipple = now
+        if (coinRipples.size >= 10) coinRipples.removeAt(0)
+        coinRipples += CoinRipple(x, y, strength.coerceIn(0f, 1f), now)
+    }
+
     internal var flatTarget = 0f
     internal var tiltTargetX = 0f
     internal var tiltTargetY = 0f
@@ -118,7 +150,7 @@ class LiquidState {
 
     internal val isCalm: Boolean
         get() = abs(velocity) < 0.01f && abs(wrapPi(targetAngle - angle)) < 0.005f && slosh < 0.02f &&
-            abs(bob) < 0.002f && abs(bobVelocity) < 0.01f && drops.isEmpty() &&
+            abs(bob) < 0.002f && abs(bobVelocity) < 0.01f && drops.isEmpty() && coinRipples.isEmpty() &&
             abs(flatTarget - flat) < 0.003f && abs(tiltTargetX - tiltX) < 0.003f && abs(tiltTargetY - tiltY) < 0.003f
 
     /**
@@ -178,6 +210,10 @@ class LiquidState {
         if (drops.isNotEmpty()) {
             val dead = drops.filter { now - it.born > DROP_LIFE_MS }
             if (dead.isNotEmpty()) drops.removeAll(dead)
+        }
+        if (coinRipples.isNotEmpty()) {
+            val dead = coinRipples.filter { now - it.born > COIN_RIPPLE_LIFE_MS }
+            if (dead.isNotEmpty()) coinRipples.removeAll(dead)
         }
     }
 }
@@ -348,10 +384,17 @@ fun LiquidOverlay(state: LiquidState, depth: Dp, modifier: Modifier = Modifier) 
     val colors = cocktailColors()
     // Control de solidez de los temas: a la izquierda el cóctel también se vuelve más transparente.
     val surfaceAlpha = LocalSurfaceAlpha.current
-    Canvas(modifier.clipToBounds().graphicsLayer { alpha = surfaceAlpha }) {
+    // Dónde empieza el lienzo en la ventana, para colocar las ondas de la moneda del perfil.
+    val origin = remember { floatArrayOf(0f, 0f) }
+    Canvas(
+        modifier
+            .onGloballyPositioned { val p = it.positionInWindow(); origin[0] = p.x; origin[1] = p.y }
+            .clipToBounds()
+            .graphicsLayer { alpha = surfaceAlpha }
+    ) {
         val volume = depth.toPx() * size.width
         val fill = (volume / (size.width * size.height)).coerceIn(0.01f, 0.95f)
-        drawCocktail(state, colors, fill = fill, bobScale = depth.toPx())
+        drawCocktail(state, colors, fill = fill, bobScale = depth.toPx(), origin = Offset(origin[0], origin[1]))
     }
 }
 
@@ -374,7 +417,13 @@ fun LiquidBackground(modifier: Modifier = Modifier, fill: Float = 0.5f, alpha: F
  * Dibuja el cóctel llenando [fill] del área. [bobScale] es cuánto se desplaza la superficie
  * (en píxeles) con un bote completo.
  */
-private fun DrawScope.drawCocktail(state: LiquidState, colors: CocktailColors, fill: Float, bobScale: Float) {
+private fun DrawScope.drawCocktail(
+    state: LiquidState,
+    colors: CocktailColors,
+    fill: Float,
+    bobScale: Float,
+    origin: Offset = Offset.Zero
+) {
     val w = size.width
     val h = size.height
     if (w <= 0f || h <= 0f) return
@@ -455,7 +504,7 @@ private fun DrawScope.drawCocktail(state: LiquidState, colors: CocktailColors, f
     }
 
     val fromAbove = smooth((state.flat - 0.55f) / 0.45f)
-    if (fromAbove > 0.01f) drawCocktailFromAbove(state, colors, fromAbove)
+    if (fromAbove > 0.01f) drawCocktailFromAbove(state, colors, fromAbove, origin)
 }
 
 /**
@@ -467,7 +516,7 @@ private fun DrawScope.drawCocktail(state: LiquidState, colors: CocktailColors, f
  * - Borde del vaso: viñeta con el color del neón.
  * [strength] (0..1) es cuánto se ve, para que aparezca poco a poco al tumbar el móvil.
  */
-private fun DrawScope.drawCocktailFromAbove(state: LiquidState, colors: CocktailColors, strength: Float) {
+private fun DrawScope.drawCocktailFromAbove(state: LiquidState, colors: CocktailColors, strength: Float, origin: Offset) {
     val w = size.width
     val h = size.height
     val minSide = minOf(w, h)
@@ -533,6 +582,24 @@ private fun DrawScope.drawCocktailFromAbove(state: LiquidState, colors: Cocktail
             if (r <= 0f) continue
             drawCircle(colors.foam, radius = r, center = origin, alpha = 0.35f * fade / (1 + ring), style = Stroke(width = (2.5f - ring).dp.toPx()))
             drawCircle(colors.rim, radius = r + 3.dp.toPx(), center = origin, alpha = 0.18f * fade / (1 + ring), style = Stroke(width = 6.dp.toPx()))
+        }
+    }
+
+    // Ondas de la moneda del perfil (easter egg de #204): salen de donde gira la foto.
+    if (state.coinRipples.isNotEmpty()) {
+        val now = state.clock
+        state.coinRipples.forEach { ripple ->
+            val life = ((now - ripple.born).toFloat() / COIN_RIPPLE_LIFE_MS).coerceIn(0f, 1f)
+            if (life >= 1f) return@forEach
+            val at = Offset(ripple.x, ripple.y) - origin
+            val fade = (1f - life) * strength * (0.5f + 0.5f * ripple.strength)
+            val maxR = minSide * (0.35f + 0.25f * ripple.strength)
+            for (ring in 0 until 3) {
+                val r = maxR * life - ring * 12.dp.toPx() + 30.dp.toPx()
+                if (r <= 0f) continue
+                drawCircle(colors.foam, radius = r, center = at, alpha = 0.55f * fade / (1 + ring), style = Stroke(width = (3f - ring * 0.8f).dp.toPx()))
+                drawCircle(colors.rim, radius = r + 4.dp.toPx(), center = at, alpha = 0.3f * fade / (1 + ring), style = Stroke(width = 7.dp.toPx()))
+            }
         }
     }
 

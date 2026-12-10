@@ -168,7 +168,7 @@ En la Vista Barman, las recetas compartidas se pueden **guardar en tu recetario*
 - Al comentar, el comentario **sube flotando** y se desvanece; los que llegan mientras miras la publicación también. Fila de **reacciones rápidas** (🍸🔥👏😍🥂).
 - **Perfil:** fondo de luces de bar (bokeh), **aro de neón** girando alrededor del avatar, aparición escalonada y contadores de publicaciones, seguidores y siguiendo que cuentan desde cero.
 - El **nombre se enciende como un letrero de neón** en el color de cada persona y chisporrotea de vez en cuando.
-- **Disco** (#204): arrastra la foto de perfil (la tuya o la de otra persona) a la derecha o a la izquierda y gira como un vinilo en ese sentido, con surcos y brillo; frena poco a poco y se para con la foto derecha.
+- **Moneda** (#204): arrastra la foto de perfil (la tuya o la de otra persona) a la derecha o a la izquierda y gira sobre su eje como una moneda, en ese sentido: brillo metálico al pasar de canto y reverso dorado. Frena poco a poco y se para de cara. *Easter egg:* con el móvil tumbado (líquido a pantalla completa), al girarla salen ondas en el líquido desde la foto.
 - Las tarjetas de **Comunidad** (publicaciones y recetas) entran subiendo y encendiéndose, escalonadas, una sola vez.
 - Las barras superiores de las pestañas tienen un **brillo suave**: una franja de luz que cruza de vez en cuando y una línea de neón que respira.
 
@@ -186,7 +186,7 @@ En la Vista Barman, las recetas compartidas se pueden **guardar en tu recetario*
 ### Temas y ajustes
 - Nuevo tema **Día**, la versión clara de **Noche**, que pasa a ser la primera ficha del selector.
 - **Solidez** (Perfil > Tema del perfil): un interruptor y un deslizador para hacer translúcidas tarjetas, burbujas y botones (hasta el 30 %). Apagado, todo es sólido y **no hay cóctel líquido** (ni sensor).
-- **"Quitar animaciones" de Android** (escala de animación 0): sin efectos, sin transiciones, sin burbujas ni disco; todo cambia al instante.
+- **"Quitar animaciones" de Android** (escala de animación 0): sin efectos, sin transiciones, sin burbujas ni moneda; todo cambia al instante.
 - **Perfil dinámico:** los efectos (chispazos, neón, bokeh, líquido y onda) están siempre activos en la **Vista Cliente**. En la **Vista Barman** se activan con el interruptor "Perfil dinámico", apagado por defecto. El corazón, los contadores, los comentarios flotantes y las transiciones siguen para todos.
 
 ---

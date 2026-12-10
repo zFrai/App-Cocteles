@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import com.barcraft.app.R
 import com.barcraft.app.ui.components.FitText
 import com.barcraft.app.ui.effects.LiquidOverlay
+import com.barcraft.app.ui.effects.LocalLiquidState
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -163,7 +164,7 @@ private fun MainScaffoldFor(session: AppSession, onLogin: () -> Unit, onLogout: 
     val liquid = if (LocalLiquidEnabled.current) rememberLiquidState(enabled = showBottomBar) else null
     val cocktail = cocktailColors()
 
-    CompositionLocalProvider(LocalAppSession provides session) {
+    CompositionLocalProvider(LocalAppSession provides session, LocalLiquidState provides liquid) {
         Box(Modifier.fillMaxSize().then(if (liquid != null) Modifier.liquidDrops(liquid, cocktail) else Modifier)) {
         Scaffold(
             // La barra real va por encima (abajo); aquí solo se reserva su hueco, sin fondo ni borde.
