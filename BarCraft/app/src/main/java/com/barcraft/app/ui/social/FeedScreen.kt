@@ -2,6 +2,9 @@
 
 package com.barcraft.app.ui.social
 
+import com.barcraft.app.ui.motion.headerShine
+import com.barcraft.app.ui.motion.cardEnter
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.res.stringResource
 import com.barcraft.app.R
 import com.barcraft.app.ui.components.FitText
@@ -66,7 +69,7 @@ fun FeedScreen(
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            TopAppBar(title = {
+            TopAppBar(modifier = Modifier.headerShine(), title = {
                 Column {
                     FitText(stringResource(R.string.feed_title))
                     FitText(
@@ -135,7 +138,7 @@ fun FeedScreen(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(list, key = { it.id }) { post ->
+                    itemsIndexed(list, key = { _, p -> p.id }) { index, post ->
                         PostCard(
                             post = post,
                             myUid = me?.uid.orEmpty(),
@@ -147,7 +150,8 @@ fun FeedScreen(
                             saved = post.id in savedIds,
                             onToggleSave = { if (me == null) askLogin(saveAction) else vm.toggleSave(post) },
                             onEdit = { toEdit = post },
-                            onReport = { report(post.reportSubject()) }
+                            onReport = { report(post.reportSubject()) },
+                            modifier = Modifier.cardEnter(index)
                         )
                     }
                 }

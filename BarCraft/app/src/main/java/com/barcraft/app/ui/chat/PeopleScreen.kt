@@ -2,6 +2,7 @@
 
 package com.barcraft.app.ui.chat
 
+import com.barcraft.app.ui.motion.headerShine
 import androidx.compose.ui.res.stringResource
 import com.barcraft.app.R
 import com.barcraft.app.ui.components.FitText
@@ -73,6 +74,7 @@ fun PeopleScreen(onBack: (() -> Unit)?, onRoomReady: (String) -> Unit, onOpenPro
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
+                modifier = Modifier.headerShine(),
                 title = { FitText(stringResource(R.string.people_title)) },
                 navigationIcon = {
                     if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) }

@@ -2,6 +2,8 @@
 
 package com.barcraft.app.ui.profile
 
+import com.barcraft.app.ui.motion.coinSpin
+import com.barcraft.app.ui.motion.headerShine
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import android.net.Uri
@@ -172,7 +174,7 @@ fun ProfileScreen(
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbar) },
-        topBar = { TopAppBar(title = { FitText(stringResource(R.string.profile_title)) }) }
+        topBar = { TopAppBar(modifier = Modifier.headerShine(), title = { FitText(stringResource(R.string.profile_title)) }) }
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
@@ -205,7 +207,7 @@ fun ProfileScreen(
                                     )
                                 }
                             } else {
-                                UserAvatar(stringResource(R.string.profile_guest), size = 84.dp)
+                                UserAvatar(stringResource(R.string.profile_guest), size = 84.dp, modifier = Modifier.coinSpin())
                             }
                         }
                         Spacer(Modifier.height(8.dp))
@@ -635,7 +637,8 @@ private fun ProfilePhoto(me: UserProfile, uploading: Boolean, onChange: () -> Un
                 if (me.photoId.isBlank()) onChange() else menu = true
             }
     ) {
-        UserAvatar(me.name, size = 84.dp, uid = me.uid, photoId = me.photoId)
+        // Moneda (#204): arrastrar la foto a un lado la hace girar como una moneda.
+        UserAvatar(me.name, size = 84.dp, uid = me.uid, photoId = me.photoId, modifier = Modifier.coinSpin())
         if (uploading) {
             Box(
                 Modifier.matchParentSize().clip(CircleShape).background(Color.Black.copy(alpha = 0.4f)),

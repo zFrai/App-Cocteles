@@ -8,9 +8,11 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -149,5 +151,59 @@ fun Modifier.bokehBackground(colors: List<Color>, count: Int = 7): Modifier {
                 center = Offset(x, y)
             )
         }
+    }
+}
+
+/**
+ * Brillo suave en la cabecera (barra superior): de vez en cuando una franja de luz cruza la barra
+ * despacio, como el reflejo de un foco sobre la barra del bar, y el borde inferior respira con
+ * una línea de neón muy tenue. Se pinta encima sin tapar nada (franja casi transparente).
+ */
+@Composable
+fun Modifier.headerShine(color: Color = MaterialTheme.colorScheme.primary): Modifier {
+    if (!LocalDynamicEffects.current) return this
+    val transition = rememberInfiniteTransition(label = "headerShine")
+    val t = transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(7000, easing = LinearEasing)),
+        label = "t"
+    )
+    val pulse = transition.animateFloat(
+        initialValue = 0.25f,
+        targetValue = 0.6f,
+        animationSpec = infiniteRepeatable(tween(2600), RepeatMode.Reverse),
+        label = "pulse"
+    )
+    return drawWithContent {
+        drawContent()
+        val w = size.width
+        val h = size.height
+        // La franja cruza durante el primer 45 % del ciclo y luego descansa.
+        val p = (t.value / 0.45f).coerceAtMost(1f)
+        if (p < 1f) {
+            val band = w * 0.35f
+            val x = -band + (w + 2f * band) * Motion.Emphasized.transform(p)
+            drawRect(
+                Brush.linearGradient(
+                    0f to Color.Transparent,
+                    0.5f to color.copy(alpha = 0.12f),
+                    1f to Color.Transparent,
+                    start = Offset(x - band / 2f, 0f),
+                    end = Offset(x + band / 2f, h)
+                )
+            )
+        }
+        val line = 1.5.dp.toPx()
+        drawLine(
+            Brush.horizontalGradient(
+                0f to Color.Transparent,
+                0.5f to color.copy(alpha = pulse.value),
+                1f to Color.Transparent
+            ),
+            start = Offset(0f, h - line / 2f),
+            end = Offset(w, h - line / 2f),
+            strokeWidth = line
+        )
     }
 }

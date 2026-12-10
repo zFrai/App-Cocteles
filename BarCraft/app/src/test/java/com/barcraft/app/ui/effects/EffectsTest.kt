@@ -72,4 +72,43 @@ class EffectsTest {
         oculta.onShake(20f)
         assertTrue(oculta.drops.isEmpty())
     }
+
+    @Test
+    fun liquidoPlano_creceGradualmenteAlTumbarElMovil() {
+        val deg = (Math.PI / 180).toFloat()
+        // De pie o poco inclinado: nada.
+        assertEquals(0f, flatProgress(90f * deg), 0.001f)
+        assertEquals(0f, flatProgress(60f * deg), 0.001f)
+        // A medio camino: a medias.
+        assertEquals(0.5f, flatProgress(37.5f * deg), 0.01f)
+        // Plano sobre la mesa: todo.
+        assertEquals(1f, flatProgress(15f * deg), 0.001f)
+        assertEquals(1f, flatProgress(0f), 0.001f)
+    }
+
+    @Test
+    fun liquidoPlano_subePocoAPoco() {
+        val state = LiquidState()
+        state.flatTarget = 1f
+        state.step(0.016f)
+        assertTrue(state.flat > 0f && state.flat < 0.2f)
+        repeat(200) { state.step(0.016f) }
+        assertEquals(1f, state.flat, 0.01f)
+    }
+
+    @Test
+    fun monedaDelPerfil_haceOndasSoloConElLiquidoPlano() {
+        val dePie = LiquidState()
+        dePie.rippleFrom(100f, 200f, 1f)
+        assertTrue(dePie.coinRipples.isEmpty())
+
+        val tumbado = LiquidState()
+        tumbado.flatTarget = 1f
+        repeat(200) { tumbado.step(0.016f) }
+        tumbado.rippleFrom(100f, 200f, 1f)
+        assertEquals(1, tumbado.coinRipples.size)
+        // Seguidas no se amontonan: como mucho una cada 220 ms.
+        tumbado.rippleFrom(100f, 200f, 1f)
+        assertEquals(1, tumbado.coinRipples.size)
+    }
 }

@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.PI
 import kotlin.math.sin
 import kotlin.random.Random
+import com.barcraft.app.ui.theme.LocalReduceMotion
 
 /** Una burbuja que sube flotando. [emoji] = true la dibuja grande y sin fondo. */
 data class FloatingBubble(val id: Long, val text: String, val mine: Boolean, val emoji: Boolean)
@@ -78,6 +79,11 @@ fun rememberFloatingBubblesState() = remember { FloatingBubblesState() }
  */
 @Composable
 fun FloatingBubbles(state: FloatingBubblesState, modifier: Modifier = Modifier) {
+    if (LocalReduceMotion.current) {
+        // "Quitar animaciones": no salen burbujas (el comentario ya aparece en la lista).
+        LaunchedEffect(state.bubbles.size) { state.bubbles.map { it.id }.forEach(state::remove) }
+        return
+    }
     BoxWithConstraints(modifier) {
         val travel = with(LocalDensity.current) { (maxHeight * 0.55f).toPx() }
         state.bubbles.forEach { bubble ->
