@@ -123,6 +123,14 @@ val LocalSurfaceAlpha = compositionLocalOf { 1f }
 val LocalDynamicEffects = compositionLocalOf { true }
 
 /**
+ * El ajuste de Android "Quitar animaciones" (Opciones de desarrollador o Accesibilidad, escala de
+ * animación 0) está activo. Con él no hay efectos ni transiciones: todo cambia al instante (#124).
+ * Se lee en [com.barcraft.app.ui.navigation.BarCraftRoot] con
+ * [com.barcraft.app.ui.motion.rememberSystemAnimationsOff].
+ */
+val LocalReduceMotion = compositionLocalOf { false }
+
+/**
  * Cóctel líquido (barra, gotas y fondo de los chats). Hace falta [LocalDynamicEffects] y además
  * tener encendido el interruptor de Solidez: apagarlo quita el líquido para que el móvil no se
  * caliente ni gaste batería.

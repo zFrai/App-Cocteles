@@ -7,6 +7,7 @@ import androidx.compose.animation.SharedTransitionLayout
 import com.barcraft.app.ui.motion.LocalNavAnimatedScope
 import com.barcraft.app.ui.motion.LocalSharedTransitionScope
 import com.barcraft.app.ui.motion.NavMotion
+import com.barcraft.app.ui.motion.rememberSystemAnimationsOff
 
 import androidx.compose.ui.res.stringResource
 import com.barcraft.app.R
@@ -26,6 +27,7 @@ import com.barcraft.app.ui.effects.rememberLiquidState
 import com.barcraft.app.ui.effects.tapSparks
 import com.barcraft.app.ui.theme.LocalDynamicEffects
 import com.barcraft.app.ui.theme.LocalLiquidEnabled
+import com.barcraft.app.ui.theme.LocalReduceMotion
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -94,13 +96,16 @@ fun BarCraftRoot() {
 
     // Animaciones decorativas según la vista: siempre en la de Cliente (y en login, bloqueo...),
     // en la de Barman solo con "Perfil dinámico".
-    val effects = when (val s = state) {
+    // "Quitar animaciones" de Android (escala 0) manda sobre todo: sin efectos ni transiciones (#124).
+    val reduceMotion = rememberSystemAnimationsOff()
+    val effects = !reduceMotion && when (val s = state) {
         is SessionState.Local -> dynamicEffectsFor(viewFor(null, clientView, s.firebaseEnabled), dynamicProfile)
         is SessionState.SignedIn -> dynamicEffectsFor(viewFor(s.profile.role, clientView), dynamicProfile)
         else -> true
     }
 
     CompositionLocalProvider(
+        LocalReduceMotion provides reduceMotion,
         LocalDynamicEffects provides effects,
         LocalLiquidEnabled provides (effects && solidityOn)
     ) {
@@ -226,7 +231,10 @@ private fun AppNavHost(
         PendingRecipeShare.recipe = recipe
         nav.navigate(Routes.SEND_RECIPE)
     }
-    val motion = remember { NavMotion { route -> TopDestination.entries.any { it.route == route } } }
+    val reduceMotion = LocalReduceMotion.current
+    val motion = remember(reduceMotion) {
+        NavMotion(reduceMotion) { route -> TopDestination.entries.any { it.route == route } }
+    }
     // SharedTransitionLayout permite que la foto de un cóctel "vuele" de la lista a su detalle.
     SharedTransitionLayout(Modifier.fillMaxSize()) {
     CompositionLocalProvider(LocalSharedTransitionScope provides this) {
