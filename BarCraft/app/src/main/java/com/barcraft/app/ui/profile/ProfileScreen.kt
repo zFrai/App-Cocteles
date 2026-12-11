@@ -238,13 +238,13 @@ fun ProfileScreen(
                             Spacer(Modifier.height(10.dp))
                             if (me.handle.isNotBlank()) {
                                 // Su identificador único: lo pueden usar otros para encontrarle en la pestaña Buscar.
-                                // #203: copiar el @nombre#code a la izquierda y el QR a la derecha.
+                                // #203: copiar el @nombre#code y el QR juntos y centrados.
                                 val clipboard = LocalClipboardManager.current
                                 val scope = rememberCoroutineScope()
                                 val copiedMsg = stringResource(R.string.profile_handle_copied, me.handle)
                                 Row(
                                     Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     TextButton(
