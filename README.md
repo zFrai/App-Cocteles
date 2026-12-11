@@ -168,6 +168,9 @@ En la Vista Barman, las recetas compartidas se pueden **guardar en tu recetario*
 - Al comentar, el comentario **sube flotando** y se desvanece; los que llegan mientras miras la publicación también. Fila de **reacciones rápidas** (🍸🔥👏😍🥂).
 - **Perfil:** fondo de luces de bar (bokeh), **aro de neón** girando alrededor del avatar, aparición escalonada y contadores de publicaciones, seguidores y siguiendo que cuentan desde cero.
 - El **nombre se enciende como un letrero de neón** en el color de cada persona y chisporrotea de vez en cuando.
+- **Moneda** (#204): arrastra la foto de perfil (la tuya o la de otra persona) a la derecha o a la izquierda y gira sobre su eje como una moneda, en ese sentido: brillo metálico al pasar de canto y reverso dorado. Frena poco a poco y se para de cara. *Easter egg:* con el móvil tumbado (líquido a pantalla completa), al girarla salen ondas en el líquido desde la foto.
+- Las tarjetas de **Comunidad** (publicaciones y recetas) entran subiendo y encendiéndose, escalonadas, una sola vez.
+- Las barras superiores de las pestañas tienen un **brillo suave**: una franja de luz que cruza de vez en cuando y una línea de neón que respira.
 
 ### Neón y chispazos
 - En el **chat**, cada burbuja tiene un borde neón del color de quien la envía, y los mensajes nuevos se "encienden" con un parpadeo.
@@ -177,11 +180,13 @@ En la Vista Barman, las recetas compartidas se pueden **guardar en tu recetario*
 - La parte baja de la pantalla es un **cóctel con física real**: la superficie sigue a la gravedad (acelerómetro), chapotea, mantiene el volumen aunque gires el móvil y bota al agitarlo, salpicando unas gotas que resbalan y se secan.
 - Los **chats** tienen el mismo cóctel de fondo, en la mitad de abajo y detrás de los mensajes.
 - La **barra inferior** son botones redondos sobre el líquido. La pestaña elegida se ilumina con neón y, al volver a pulsarla, suelta una **onda** de luz.
+- **Líquido plano** (#190): al tumbar el móvil el cóctel va subiendo poco a poco (de 60° a 15° de inclinación) hasta ocupar toda la pantalla, más transparente para que se siga leyendo. Plano sobre la mesa se ve **desde arriba**: ondas circulares, reflejos de luz, el fondo más hondo hacia el lado más bajo y el borde del vaso en neón.
 - El sensor solo escucha con la app en primer plano y en calma baja a ~20 fps para ahorrar batería.
 
 ### Temas y ajustes
 - Nuevo tema **Día**, la versión clara de **Noche**, que pasa a ser la primera ficha del selector.
 - **Solidez** (Perfil > Tema del perfil): un interruptor y un deslizador para hacer translúcidas tarjetas, burbujas y botones (hasta el 30 %). Apagado, todo es sólido y **no hay cóctel líquido** (ni sensor).
+- **"Quitar animaciones" de Android** (escala de animación 0): sin efectos, sin transiciones, sin burbujas ni moneda; todo cambia al instante.
 - **Perfil dinámico:** los efectos (chispazos, neón, bokeh, líquido y onda) están siempre activos en la **Vista Cliente**. En la **Vista Barman** se activan con el interruptor "Perfil dinámico", apagado por defecto. El corazón, los contadores, los comentarios flotantes y las transiciones siguen para todos.
 
 ---
@@ -192,7 +197,7 @@ En la Vista Barman, las recetas compartidas se pueden **guardar en tu recetario*
 |---|---|
 | `main` | Versión estable. Solo recibe PRs desde `Development` o `hotfix/*`. |
 | `Development` | Rama de trabajo: aquí llegan las PRs de funcionalidades. El CI compila y pasa tests y lint en cada PR. |
-| `Dev-Animaciones` | Animaciones y efectos de ocio nocturno. Ya fusionada en `Development` (#183); las nuevas animaciones se hacen aquí y luego se unen a `Development`. El CI no se lanza en esta rama. |
+| `Dev-Animaciones` | Animaciones y efectos de ocio nocturno. Ya fusionada en `Development` (#183); las nuevas animaciones se hacen aquí y luego se unen a `Development`. El CI también compila las PRs hacia esta rama y hacia `Animaciones`, la rama intermedia de la que pasan a `Dev-Animaciones`. |
 
 ---
 

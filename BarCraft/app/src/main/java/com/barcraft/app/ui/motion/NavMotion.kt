@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavBackStackEntry
+import com.barcraft.app.ui.theme.LocalReduceMotion
 
 /**
  * Transiciones entre pantallas.
@@ -25,7 +26,11 @@ import androidx.navigation.NavBackStackEntry
  * - Al abrir un detalle: la nueva pantalla entra deslizándose y la de atrás se aleja y se
  *   oscurece, como cuando bajan las luces del local. Al volver, al revés.
  */
-class NavMotion(private val isTopLevel: (String?) -> Boolean) {
+class NavMotion(
+    /** "Quitar animaciones" de Android: las pantallas cambian al instante. */
+    private val reduceMotion: Boolean = false,
+    private val isTopLevel: (String?) -> Boolean
+) {
 
     /** Cambio entre dos pestañas de la barra inferior (fundido) en vez de abrir un detalle (deslizar). */
     fun isTabSwitch(fromRoute: String?, toRoute: String?): Boolean = isTopLevel(fromRoute) && isTopLevel(toRoute)
@@ -34,7 +39,8 @@ class NavMotion(private val isTopLevel: (String?) -> Boolean) {
         isTabSwitch(initialState.destination.route, targetState.destination.route)
 
     val enter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
-        if (betweenTabs()) fadeIn(tween(Motion.SHORT, delayMillis = 60))
+        if (reduceMotion) EnterTransition.None
+        else if (betweenTabs()) fadeIn(tween(Motion.SHORT, delayMillis = 60))
         else slideIntoContainer(
             AnimatedContentTransitionScope.SlideDirection.Start,
             tween(Motion.MEDIUM, easing = Motion.Emphasized)
@@ -42,19 +48,22 @@ class NavMotion(private val isTopLevel: (String?) -> Boolean) {
     }
 
     val exit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
-        if (betweenTabs()) fadeOut(tween(Motion.SHORT / 2))
+        if (reduceMotion) ExitTransition.None
+        else if (betweenTabs()) fadeOut(tween(Motion.SHORT / 2))
         else scaleOut(tween(Motion.MEDIUM, easing = Motion.Emphasized), targetScale = 0.92f) +
             fadeOut(tween(Motion.MEDIUM), targetAlpha = 0.25f)
     }
 
     val popEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
-        if (betweenTabs()) fadeIn(tween(Motion.SHORT, delayMillis = 60))
+        if (reduceMotion) EnterTransition.None
+        else if (betweenTabs()) fadeIn(tween(Motion.SHORT, delayMillis = 60))
         else scaleIn(tween(Motion.MEDIUM, easing = Motion.Emphasized), initialScale = 0.92f) +
             fadeIn(tween(Motion.MEDIUM), initialAlpha = 0.25f)
     }
 
     val popExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
-        if (betweenTabs()) fadeOut(tween(Motion.SHORT / 2))
+        if (reduceMotion) ExitTransition.None
+        else if (betweenTabs()) fadeOut(tween(Motion.SHORT / 2))
         else slideOutOfContainer(
             AnimatedContentTransitionScope.SlideDirection.End,
             tween(Motion.MEDIUM, easing = Motion.Exit)
@@ -75,6 +84,7 @@ val LocalNavAnimatedScope = compositionLocalOf<AnimatedVisibilityScope?> { null 
  */
 @Composable
 fun Modifier.flyingElement(key: Any): Modifier {
+    if (LocalReduceMotion.current) return this
     val shared = LocalSharedTransitionScope.current ?: return this
     val animated = LocalNavAnimatedScope.current ?: return this
     return with(shared) {

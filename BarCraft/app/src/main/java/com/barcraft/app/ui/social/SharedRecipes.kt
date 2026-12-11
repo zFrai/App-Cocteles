@@ -2,6 +2,7 @@
 
 package com.barcraft.app.ui.social
 
+import com.barcraft.app.ui.motion.cardEnter
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.barcraft.app.R
@@ -88,8 +89,8 @@ import kotlinx.coroutines.flow.stateIn
 
 /** Tarjeta de una receta compartida en Comunidad. */
 @Composable
-fun SharedRecipeCard(recipe: SharedRecipe, onOpen: () -> Unit) {
-    ElevatedCard(Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
+fun SharedRecipeCard(recipe: SharedRecipe, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    ElevatedCard(modifier.fillMaxWidth().clickable(onClick = onOpen)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 UserAvatar(recipe.authorName, size = 32.dp, uid = recipe.authorId)
@@ -168,8 +169,8 @@ private fun SharedRecipeListContent(recipes: List<SharedRecipe>?, onOpen: (Share
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            itemsIndexed(recipes, key = { _, r -> r.authorId + "/" + r.id }) { _, r ->
-                SharedRecipeCard(r, onOpen = { onOpen(r) })
+            itemsIndexed(recipes, key = { _, r -> r.authorId + "/" + r.id }) { index, r ->
+                SharedRecipeCard(r, onOpen = { onOpen(r) }, modifier = Modifier.cardEnter(index))
             }
         }
     }
