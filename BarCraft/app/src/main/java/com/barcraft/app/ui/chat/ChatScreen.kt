@@ -7,6 +7,13 @@ import com.barcraft.app.R
 import com.barcraft.app.ui.components.ReportDialog
 import com.barcraft.app.ui.components.FitText
 import android.Manifest
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.material.icons.outlined.EmojiEmotions
+import androidx.compose.material.icons.outlined.Keyboard
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.TextFieldValue
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -133,7 +140,16 @@ fun ChatScreen(
     val recording by vm.recording.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
 
-    var text by rememberSaveable { mutableStateOf("") }
+    var text by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
+    /** Panel de emojis (#202): ocupa el sitio del teclado mientras está abierto. */
+    var emojiOpen by rememberSaveable { mutableStateOf(false) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val fieldInteraction = remember { MutableInteractionSource() }
+    // Tocar el campo vuelve al teclado.
+    LaunchedEffect(fieldInteraction) {
+        fieldInteraction.interactions.collect { if (it is PressInteraction.Release) emojiOpen = false }
+    }
+    BackHandler(enabled = emojiOpen) { emojiOpen = false }
     var selected by remember { mutableStateOf<ChatMessage?>(null) }
     var viewer by remember { mutableStateOf<String?>(null) }
     var giphyOpen by remember { mutableStateOf(false) }
@@ -265,31 +281,54 @@ fun ChatScreen(
                             onSend = vm::stopAndSend
                         )
                         else -> Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { photoPicker.choose() }) { Icon(Icons.Outlined.AddPhotoAlternate, stringResource(R.string.chat_photo)) }
-                            // Sin clave de GIPHY (secrets.properties) no se enseña un selector que solo daría error.
-                            if (giphyConfigured) {
-                                IconButton(onClick = { giphyOpen = true }) { Icon(Icons.Outlined.Gif, stringResource(R.string.chat_gifs_and_stickers)) }
-                            }
+                            // #202: emojis dentro del campo a la izquierda; foto y GIF dentro a la derecha. El audio, fuera.
                             OutlinedTextField(
                                 value = text, onValueChange = { text = it },
                                 placeholder = { Text(stringResource(R.string.chat_message_hint)) },
                                 maxLines = 5,
                                 shape = MaterialTheme.shapes.extraLarge,
+                                interactionSource = fieldInteraction,
+                                leadingIcon = {
+                                    IconButton(onClick = {
+                                        if (emojiOpen) {
+                                            emojiOpen = false
+                                            keyboard?.show()
+                                        } else {
+                                            keyboard?.hide()
+                                            emojiOpen = true
+                                        }
+                                    }) {
+                                        if (emojiOpen) Icon(Icons.Outlined.Keyboard, stringResource(R.string.chat_keyboard))
+                                        else Icon(Icons.Outlined.EmojiEmotions, stringResource(R.string.chat_emojis))
+                                    }
+                                },
+                                trailingIcon = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        // Sin clave de GIPHY (secrets.properties) no se enseña un selector que solo daría error.
+                                        if (giphyConfigured) {
+                                            IconButton(onClick = { giphyOpen = true }) { Icon(Icons.Outlined.Gif, stringResource(R.string.chat_gifs_and_stickers)) }
+                                        }
+                                        IconButton(onClick = { photoPicker.choose() }) { Icon(Icons.Outlined.AddPhotoAlternate, stringResource(R.string.chat_photo)) }
+                                    }
+                                },
                                 modifier = Modifier.weight(1f)
                             )
                             Spacer(Modifier.width(6.dp))
-                            if (text.isBlank()) {
+                            if (text.text.isBlank()) {
                                 FilledIconButton(onClick = {
                                     val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
                                         PackageManager.PERMISSION_GRANTED
                                     if (granted) vm.startRecording(context) else micPermission.launch(Manifest.permission.RECORD_AUDIO)
                                 }) { Icon(Icons.Filled.Mic, stringResource(R.string.chat_record_voice)) }
                             } else {
-                                FilledIconButton(onClick = { vm.sendText(text); text = "" }) {
+                                FilledIconButton(onClick = { vm.sendText(text.text); text = TextFieldValue("") }) {
                                     Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.action_send))
                                 }
                             }
                         }
+                    }
+                    if (emojiOpen && !blocked && !recording) {
+                        EmojiPanel(value = text, onValueChange = { text = it })
                     }
                 }
             }
