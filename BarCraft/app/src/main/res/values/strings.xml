@@ -485,6 +485,8 @@
     <string name="chat_cannot_send">No puedes enviar mensajes en esta conversación.</string>
     <string name="chat_photo">Foto</string>
     <string name="chat_gifs_and_stickers">GIFs y stickers</string>
+    <string name="chat_emojis">Emojis</string>
+    <string name="chat_keyboard">Teclado</string>
     <string name="chat_message_hint">Mensaje</string>
     <string name="chat_record_voice">Grabar nota de voz</string>
     <string name="chat_empty_title">Empieza la conversación</string>
@@ -611,7 +613,9 @@
     <string name="profile_title">Perfil</string>
     <string name="profile_guest">Invitado</string>
     <string name="profile_my_qr">Mi QR</string>
-    <string name="profile_share_handle">Comparte tu @nombre #1234 o tu QR para que te encuentren (toca el nombre para copiarlo)</string>
+    <string name="profile_share_handle">Comparte tu @nombre #1234 o tu QR para que te encuentren</string>
+    <string name="profile_copy_handle">Copiar %1$s</string>
+    <string name="profile_handle_copied">Copiado: %1$s</string>
     <string name="profile_edit">Editar perfil</string>
     <string name="profile_photo_title">Foto de perfil</string>
     <string name="profile_photo_change">Cambiar foto de perfil</string>

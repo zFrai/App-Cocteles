@@ -62,6 +62,10 @@ import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import android.os.Build
 import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -234,19 +238,32 @@ fun ProfileScreen(
                             Spacer(Modifier.height(10.dp))
                             if (me.handle.isNotBlank()) {
                                 // Su identificador único: lo pueden usar otros para encontrarle en la pestaña Buscar.
+                                // #203: copiar el @nombre#code a la izquierda y el QR a la derecha.
                                 val clipboard = LocalClipboardManager.current
-                                Text(
-                                    me.handle,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier
-                                        .clickable { clipboard.setText(AnnotatedString(me.handle)) }
-                                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                                )
-                                TextButton(onClick = { showingQr = true }) {
-                                    Icon(Icons.Outlined.QrCode2, null)
-                                    Spacer(Modifier.width(6.dp))
-                                    FitText(stringResource(R.string.profile_my_qr))
+                                val scope = rememberCoroutineScope()
+                                val copiedMsg = stringResource(R.string.profile_handle_copied, me.handle)
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    TextButton(
+                                        onClick = {
+                                            clipboard.setText(AnnotatedString(me.handle))
+                                            // Desde Android 13 el propio sistema avisa de que se ha copiado.
+                                            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) scope.launch { snackbar.showSnackbar(copiedMsg) }
+                                        },
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    ) {
+                                        Icon(Icons.Outlined.ContentCopy, stringResource(R.string.profile_copy_handle, me.handle))
+                                        Spacer(Modifier.width(6.dp))
+                                        FitText(me.handle, style = MaterialTheme.typography.titleMedium)
+                                    }
+                                    TextButton(onClick = { showingQr = true }) {
+                                        Icon(Icons.Outlined.QrCode2, null)
+                                        Spacer(Modifier.width(6.dp))
+                                        FitText(stringResource(R.string.profile_my_qr))
+                                    }
                                 }
                                 Text(
                                     stringResource(R.string.profile_share_handle),
@@ -255,8 +272,7 @@ fun ProfileScreen(
                                 )
                                 Spacer(Modifier.height(4.dp))
                             }
-                            Text(me.email, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(4.dp))
                             Box(Modifier.staggeredEnter(3)) { RoleBadge(me.role, showUser = true) }
                             if (me.bio.isNotBlank()) {
                                 Spacer(Modifier.height(8.dp))
