@@ -2,6 +2,7 @@
 
 package com.barcraft.app.ui.social
 
+import com.barcraft.app.ui.motion.headerShine
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -116,7 +117,7 @@ fun FavoritesScreen(onLogin: () -> Unit, onOpen: (SharedRecipe) -> Unit) {
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            TopAppBar(title = {
+            TopAppBar(modifier = Modifier.headerShine(), title = {
                 Column {
                     FitText(stringResource(R.string.favorites_title))
                     FitText(

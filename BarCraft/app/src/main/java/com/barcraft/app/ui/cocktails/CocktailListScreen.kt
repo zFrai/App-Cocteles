@@ -2,6 +2,7 @@
 
 package com.barcraft.app.ui.cocktails
 
+import com.barcraft.app.ui.motion.headerShine
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.barcraft.app.R
@@ -120,6 +121,7 @@ fun CocktailListScreen(
             // Barra de una sola fila: título a la izquierda y filtro de favoritos a la derecha,
             // sin el hueco que dejaba la barra grande encima del título.
             TopAppBar(
+                modifier = Modifier.headerShine(),
                 title = {
                     Column {
                         FitText(stringResource(R.string.recipes_title))

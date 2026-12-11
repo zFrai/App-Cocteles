@@ -7,6 +7,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import com.barcraft.app.ui.components.FitText
+import com.barcraft.app.ui.theme.LocalReduceMotion
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -56,6 +58,7 @@ fun AnimatedLikeIcon(
     size: Dp = 24.dp
 ) {
     val view = LocalView.current
+    val reduceMotion = LocalReduceMotion.current
     val scale = remember { Animatable(1f) }
     val burst = remember { Animatable(1f) } // 1 = sin chispas visibles
     // El estado con el que se abre la pantalla no se celebra: solo los cambios posteriores.
@@ -64,6 +67,11 @@ fun AnimatedLikeIcon(
     LaunchedEffect(liked) {
         if (liked == lastSeen.value) return@LaunchedEffect
         lastSeen.value = liked
+        if (reduceMotion) {
+            // "Quitar animaciones": solo cambia el icono (y vibra al encenderse).
+            if (liked) view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            return@LaunchedEffect
+        }
         if (liked) {
             view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             launch {
@@ -86,7 +94,11 @@ fun AnimatedLikeIcon(
         }
     }
 
-    val glow by animateFloatAsState(if (liked) 1f else 0f, tween(Motion.MEDIUM), label = "likeGlow")
+    val glow by animateFloatAsState(
+        if (liked) 1f else 0f,
+        if (reduceMotion) snap() else tween(Motion.MEDIUM),
+        label = "likeGlow"
+    )
     val tint = lerp(inactiveColor, activeColor, glow)
 
     Box(
@@ -133,6 +145,10 @@ fun AnimatedLikeIcon(
 /** Contador que rueda hacia arriba al subir y hacia abajo al bajar. */
 @Composable
 fun RollingCounter(value: Int, modifier: Modifier = Modifier) {
+    if (LocalReduceMotion.current) {
+        Box(modifier) { FitText("$value") }
+        return
+    }
     AnimatedContent(
         targetState = value,
         transitionSpec = {

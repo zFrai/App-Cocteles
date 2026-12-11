@@ -2,6 +2,7 @@
 
 package com.barcraft.app.ui.chat
 
+import com.barcraft.app.ui.motion.headerShine
 import androidx.compose.ui.res.stringResource
 import com.barcraft.app.R
 import com.barcraft.app.ui.components.FitText
@@ -78,7 +79,7 @@ fun ChatListScreen(
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbar) },
-        topBar = { TopAppBar(title = { FitText(stringResource(R.string.chats_title)) }) },
+        topBar = { TopAppBar(modifier = Modifier.headerShine(), title = { FitText(stringResource(R.string.chats_title)) }) },
         floatingActionButton = {
             if (me != null) ExtendedFloatingActionButton(
                 onClick = onFindPeople,

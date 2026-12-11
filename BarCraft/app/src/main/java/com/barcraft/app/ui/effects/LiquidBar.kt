@@ -21,6 +21,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -53,6 +56,18 @@ class LiquidDrop(val x: Float, val y: Float, val radiusDp: Float, val seed: Int,
 
 private const val DROP_LIFE_MS = 1800L
 
+/** Onda que levanta la moneda del perfil al girar sobre el líquido plano (#204). Posición en px de la ventana. */
+@Immutable
+class CoinRipple(val x: Float, val y: Float, val strength: Float, val born: Long)
+
+private const val COIN_RIPPLE_LIFE_MS = 1600L
+
+/**
+ * Líquido de las pestañas, para que otras pantallas puedan tocarlo (la moneda del perfil levanta
+ * ondas en él). Null si no hay líquido (Solidez apagada, sin efectos o fuera de las pestañas).
+ */
+val LocalLiquidState = compositionLocalOf<LiquidState?> { null }
+
 /**
  * Estado del líquido de la barra inferior, con física de líquido:
  * - [angle] es hacia dónde cae la gravedad *en la pantalla* (0 = hacia abajo, π/2 = hacia la
@@ -61,6 +76,9 @@ private const val DROP_LIFE_MS = 1800L
  * - Sigue a la gravedad con un muelle poco amortiguado: al girar se pasa un poco y vuelve (chapoteo).
  * - Al mover el móvil de lado, la inercia empuja el líquido hacia el lado contrario.
  * - Al agitarlo, oleaje fuerte y gotas salpicadas por la pantalla.
+ * - Al tumbar el móvil (#190) el líquido va subiendo poco a poco hasta cubrir toda la pantalla, y
+ *   con el móvil plano se ve "desde arriba": la superficie con ondas, reflejos y el fondo más hondo
+ *   hacia el lado que quede más bajo.
  */
 @Stable
 class LiquidState {
@@ -86,6 +104,40 @@ class LiquidState {
 
     val drops = mutableStateListOf<LiquidDrop>()
 
+    /**
+     * Cuánto está tumbado el móvil, ya suavizado: 0 = de pie (o inclinado más de 60°), 1 = plano
+     * (menos de 15°). Entre medias el líquido sube por la pantalla poco a poco.
+     */
+    var flat by mutableFloatStateOf(0f)
+        private set
+
+    /** Inclinación que queda con el móvil tumbado, en pantalla (x a la derecha, y hacia abajo; 1 = 90°). */
+    var tiltX by mutableFloatStateOf(0f)
+        private set
+    var tiltY by mutableFloatStateOf(0f)
+        private set
+
+    /** Ondas de la moneda del perfil (easter egg de #204). Solo con el líquido plano. */
+    val coinRipples = mutableStateListOf<CoinRipple>()
+    private var lastCoinRipple = -100_000L
+
+    /**
+     * Una moneda gira en ([x], [y]) (px de la ventana): si el móvil está tumbado y el líquido cubre
+     * la pantalla, salen ondas desde ahí. [strength] 0..1 según lo rápido que gira.
+     */
+    fun rippleFrom(x: Float, y: Float, strength: Float) {
+        if (flat < 0.8f) return
+        val now = SystemClock.uptimeMillis()
+        if (now - lastCoinRipple < 220) return
+        lastCoinRipple = now
+        if (coinRipples.size >= 10) coinRipples.removeAt(0)
+        coinRipples += CoinRipple(x, y, strength.coerceIn(0f, 1f), now)
+    }
+
+    internal var flatTarget = 0f
+    internal var tiltTargetX = 0f
+    internal var tiltTargetY = 0f
+
     /** Si es false (no se ve la barra) no se salpican gotas nuevas. */
     var dropsEnabled = true
 
@@ -98,7 +150,8 @@ class LiquidState {
 
     internal val isCalm: Boolean
         get() = abs(velocity) < 0.01f && abs(wrapPi(targetAngle - angle)) < 0.005f && slosh < 0.02f &&
-            abs(bob) < 0.002f && abs(bobVelocity) < 0.01f && drops.isEmpty()
+            abs(bob) < 0.002f && abs(bobVelocity) < 0.01f && drops.isEmpty() && coinRipples.isEmpty() &&
+            abs(flatTarget - flat) < 0.003f && abs(tiltTargetX - tiltX) < 0.003f && abs(tiltTargetY - tiltY) < 0.003f
 
     /**
      * Inercia al mover el móvil ([lateral] a lo largo de la superficie y [vertical] a lo largo de la
@@ -147,13 +200,37 @@ class LiquidState {
         bob = (bob + bobVelocity * dt).coerceIn(-0.7f, 0.5f)
         slosh = (slosh * exp(-dt * 1.0f) + abs(velocity) * 0.02f * dt * 60f * 0.25f).coerceIn(0f, 1f)
         phase = (phase + dt * (0.8f + slosh * 5f)) % 1000f
+        // Tumbar el móvil es un proceso: el líquido sube (o baja) en algo menos de un segundo.
+        val follow = 1f - exp(-dt * 4f)
+        flat += (flatTarget - flat) * follow
+        tiltX += (tiltTargetX - tiltX) * follow
+        tiltY += (tiltTargetY - tiltY) * follow
         val now = SystemClock.uptimeMillis()
         clock = now
         if (drops.isNotEmpty()) {
             val dead = drops.filter { now - it.born > DROP_LIFE_MS }
             if (dead.isNotEmpty()) drops.removeAll(dead)
         }
+        if (coinRipples.isNotEmpty()) {
+            val dead = coinRipples.filter { now - it.born > COIN_RIPPLE_LIFE_MS }
+            if (dead.isNotEmpty()) coinRipples.removeAll(dead)
+        }
     }
+}
+
+/**
+ * Progreso del "líquido plano" según el ángulo entre la pantalla y la mesa ([tilt] en radianes:
+ * 0 = plano, π/2 = de pie): nada por encima de 60°, todo por debajo de 15° y gradual entre medias.
+ */
+internal fun flatProgress(tilt: Float): Float {
+    val deg = tilt * 180f / PI.toFloat()
+    return ((60f - deg) / 45f).coerceIn(0f, 1f)
+}
+
+/** Curva suave 0..1 (empieza y acaba despacio). */
+private fun smooth(x: Float): Float {
+    val t = x.coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
 }
 
 /** Lleva un ángulo al rango -π..π (para girar siempre por el camino corto). */
@@ -194,7 +271,13 @@ fun rememberLiquidState(enabled: Boolean = true, splashDrops: Boolean = enabled)
                 val rotation = view.display?.rotation ?: Surface.ROTATION_0
                 val (gx, gy) = toScreen(gravity[0], gravity[1], rotation)
                 // Solo si el móvil no está plano: tumbado en la mesa, el líquido se queda como estaba.
-                if (sqrt(gx * gx + gy * gy) > 1.5f) state.targetAngle = atan2(gx, gy)
+                val planar = sqrt(gx * gx + gy * gy)
+                if (planar > 1.5f) state.targetAngle = atan2(gx, gy)
+                // Líquido plano (#190): según lo tumbado que esté el móvil (ángulo con la mesa).
+                val g = sqrt(planar * planar + gravity[2] * gravity[2]).coerceAtLeast(0.1f)
+                state.flatTarget = flatProgress(atan2(planar, abs(gravity[2])))
+                state.tiltTargetX = gx / g
+                state.tiltTargetY = gy / g
 
                 val lx = v[0] - gravity[0]
                 val ly = v[1] - gravity[1]
@@ -301,10 +384,17 @@ fun LiquidOverlay(state: LiquidState, depth: Dp, modifier: Modifier = Modifier) 
     val colors = cocktailColors()
     // Control de solidez de los temas: a la izquierda el cóctel también se vuelve más transparente.
     val surfaceAlpha = LocalSurfaceAlpha.current
-    Canvas(modifier.clipToBounds().graphicsLayer { alpha = surfaceAlpha }) {
+    // Dónde empieza el lienzo en la ventana, para colocar las ondas de la moneda del perfil.
+    val origin = remember { floatArrayOf(0f, 0f) }
+    Canvas(
+        modifier
+            .onGloballyPositioned { val p = it.positionInWindow(); origin[0] = p.x; origin[1] = p.y }
+            .clipToBounds()
+            .graphicsLayer { alpha = surfaceAlpha }
+    ) {
         val volume = depth.toPx() * size.width
         val fill = (volume / (size.width * size.height)).coerceIn(0.01f, 0.95f)
-        drawCocktail(state, colors, fill = fill, bobScale = depth.toPx())
+        drawCocktail(state, colors, fill = fill, bobScale = depth.toPx(), origin = Offset(origin[0], origin[1]))
     }
 }
 
@@ -327,13 +417,25 @@ fun LiquidBackground(modifier: Modifier = Modifier, fill: Float = 0.5f, alpha: F
  * Dibuja el cóctel llenando [fill] del área. [bobScale] es cuánto se desplaza la superficie
  * (en píxeles) con un bote completo.
  */
-private fun DrawScope.drawCocktail(state: LiquidState, colors: CocktailColors, fill: Float, bobScale: Float) {
+private fun DrawScope.drawCocktail(
+    state: LiquidState,
+    colors: CocktailColors,
+    fill: Float,
+    bobScale: Float,
+    origin: Offset = Offset.Zero
+) {
     val w = size.width
     val h = size.height
     if (w <= 0f || h <= 0f) return
     val a = state.angle
     val phase = state.phase
     val slosh = state.slosh
+    // Líquido plano (#190): al tumbar el móvil el nivel sube hasta llenar la pantalla y el cuerpo
+    // se aclara para que se siga viendo lo de debajo; con el móvil plano manda la vista desde arriba.
+    val lying = smooth(state.flat)
+    val level = fill + (1f - fill) * lying
+    val bodyAlpha = 1f - 0.7f * lying
+    val surfaceAlpha = 1f - smooth((state.flat - 0.75f) / 0.25f)
     // Gravedad en pantalla (d) y dirección de la superficie (t), perpendicular.
     val dx = sin(a)
     val dy = cos(a)
@@ -342,7 +444,7 @@ private fun DrawScope.drawCocktail(state: LiquidState, colors: CocktailColors, f
 
     // Nivel: la superficie es perpendicular a la gravedad y el volumen se conserva, así que al
     // girar el líquido se acumula en la esquina de abajo.
-    val c = levelFor(w, h, dx, dy, fill)
+    val c = levelFor(w, h, dx, dy, level)
     val cx = w / 2f
     val cy = h / 2f
     val k = c - (cx * dx + cy * dy)
@@ -379,7 +481,7 @@ private fun DrawScope.drawCocktail(state: LiquidState, colors: CocktailColors, f
     body.lineTo((far - along * reach).x, (far - along * reach).y)
     body.close()
 
-    drawPath(body, Brush.linearGradient(listOf(colors.top, colors.bottom), start = q0, end = q0 + down * span))
+    drawPath(body, Brush.linearGradient(listOf(colors.top, colors.bottom), start = q0, end = q0 + down * span), alpha = bodyAlpha)
 
     // Burbujas que suben contra la gravedad (más rápido cuanto más agitado).
     for (i in 0 until 9) {
@@ -392,12 +494,126 @@ private fun DrawScope.drawCocktail(state: LiquidState, colors: CocktailColors, f
         val p = q0 + along * s + down * depth
         if (p.x < 0f || p.x > w || p.y < 0f || p.y > h) continue
         val r = (1.5f + (i % 3)) * 1.dp.toPx() * 0.8f
-        drawCircle(colors.foam, radius = r, center = p, alpha = 0.35f + 0.25f * (1f - progress))
+        drawCircle(colors.foam, radius = r, center = p, alpha = (0.35f + 0.25f * (1f - progress)) * surfaceAlpha)
     }
 
     // Línea de espuma brillante en la superficie, con halo neón.
-    drawPath(surface, colors.rim, alpha = 0.35f, style = Stroke(width = 10.dp.toPx()))
-    drawPath(surface, colors.foam, style = Stroke(width = 3.dp.toPx()))
+    if (surfaceAlpha > 0.01f) {
+        drawPath(surface, colors.rim, alpha = 0.35f * surfaceAlpha, style = Stroke(width = 10.dp.toPx()))
+        drawPath(surface, colors.foam, alpha = surfaceAlpha, style = Stroke(width = 3.dp.toPx()))
+    }
+
+    val fromAbove = smooth((state.flat - 0.55f) / 0.45f)
+    if (fromAbove > 0.01f) drawCocktailFromAbove(state, colors, fromAbove, origin)
+}
+
+/**
+ * Vista "desde arriba" del cóctel con el móvil plano (#190): como mirar dentro del vaso.
+ * - El fondo es más hondo (más oscuro) hacia el lado que quede más bajo y el líquido se corre
+ *   hacia allí: reflejos y ondas se desplazan con la inclinación.
+ * - Manchas de luz (cáusticas) que se mueven despacio y ondas circulares, como gotas que caen
+ *   en el vaso; al agitar, hay más ondas y más rápidas.
+ * - Borde del vaso: viñeta con el color del neón.
+ * [strength] (0..1) es cuánto se ve, para que aparezca poco a poco al tumbar el móvil.
+ */
+private fun DrawScope.drawCocktailFromAbove(state: LiquidState, colors: CocktailColors, strength: Float, origin: Offset) {
+    val w = size.width
+    val h = size.height
+    val minSide = minOf(w, h)
+    val phase = state.phase
+    val slosh = state.slosh
+    val tx = state.tiltX.coerceIn(-1f, 1f)
+    val ty = state.tiltY.coerceIn(-1f, 1f)
+    val center = Offset(w / 2f, h / 2f)
+    // El líquido se acumula hacia el lado bajo: todo se desplaza un poco hacia allí.
+    val shift = Offset(tx * w * 0.35f, ty * h * 0.35f)
+
+    // Profundidad: más color donde hay más líquido (lado bajo), más claro donde hay menos.
+    val tiltLen = sqrt(tx * tx + ty * ty)
+    if (tiltLen > 0.02f) {
+        val dir = Offset(tx / tiltLen, ty / tiltLen)
+        val reach = sqrt(w * w + h * h) / 2f
+        drawRect(
+            Brush.linearGradient(
+                0f to colors.foam.copy(alpha = 0.10f * strength),
+                0.5f to Color.Transparent,
+                1f to colors.bottom.copy(alpha = (0.15f + 0.35f * tiltLen.coerceAtMost(1f)) * strength),
+                start = center - dir * reach,
+                end = center + dir * reach
+            )
+        )
+    }
+
+    // Reflejos de luz (cáusticas) que se pasean por el fondo.
+    for (i in 0 until 6) {
+        val seed = (i * 0.6180339f + 0.13f) % 1f
+        val px = w * ((seed + sin(phase * 0.21f + i * 2.1f) * 0.18f + 1f) % 1f) + shift.x * 0.5f
+        val py = h * (((i * 0.38196f + 0.27f) % 1f) + cos(phase * 0.17f + i * 1.3f) * 0.12f) + shift.y * 0.5f
+        val r = minSide * (0.12f + 0.06f * ((i % 3) / 2f)) * (1f + 0.08f * sin(phase * 0.9f + i))
+        val p = Offset(px, py)
+        drawCircle(
+            Brush.radialGradient(
+                0f to colors.foam.copy(alpha = 0.16f * strength),
+                0.6f to colors.top.copy(alpha = 0.06f * strength),
+                1f to Color.Transparent,
+                center = p,
+                radius = r
+            ),
+            radius = r,
+            center = p
+        )
+    }
+
+    // Ondas circulares: tres a la vez en calma, hasta seis agitando el móvil.
+    val waves = 3 + (slosh * 3f).toInt()
+    val waveSpeed = 0.22f + slosh * 0.5f
+    for (k in 0 until waves) {
+        val cycle = phase * waveSpeed + k.toFloat() / waves
+        val life = cycle % 1f
+        val id = cycle.toInt() * 31 + k * 17
+        // Posición pseudoaleatoria por onda, estable durante toda su vida.
+        val ux = ((id * 0.7548777f) % 1f + 1f) % 1f
+        val uy = ((id * 0.5698403f) % 1f + 1f) % 1f
+        val origin = Offset(w * (0.1f + 0.8f * ux), h * (0.1f + 0.8f * uy)) + shift * 0.6f
+        val maxR = minSide * (0.25f + 0.2f * slosh)
+        val fade = (1f - life) * strength
+        for (ring in 0 until 2) {
+            val r = maxR * life - ring * 10.dp.toPx()
+            if (r <= 0f) continue
+            drawCircle(colors.foam, radius = r, center = origin, alpha = 0.35f * fade / (1 + ring), style = Stroke(width = (2.5f - ring).dp.toPx()))
+            drawCircle(colors.rim, radius = r + 3.dp.toPx(), center = origin, alpha = 0.18f * fade / (1 + ring), style = Stroke(width = 6.dp.toPx()))
+        }
+    }
+
+    // Ondas de la moneda del perfil (easter egg de #204): salen de donde gira la foto.
+    if (state.coinRipples.isNotEmpty()) {
+        val now = state.clock
+        state.coinRipples.forEach { ripple ->
+            val life = ((now - ripple.born).toFloat() / COIN_RIPPLE_LIFE_MS).coerceIn(0f, 1f)
+            if (life >= 1f) return@forEach
+            val at = Offset(ripple.x, ripple.y) - origin
+            val fade = (1f - life) * strength * (0.5f + 0.5f * ripple.strength)
+            val maxR = minSide * (0.35f + 0.25f * ripple.strength)
+            for (ring in 0 until 3) {
+                val r = maxR * life - ring * 12.dp.toPx() + 30.dp.toPx()
+                if (r <= 0f) continue
+                drawCircle(colors.foam, radius = r, center = at, alpha = 0.55f * fade / (1 + ring), style = Stroke(width = (3f - ring * 0.8f).dp.toPx()))
+                drawCircle(colors.rim, radius = r + 4.dp.toPx(), center = at, alpha = 0.3f * fade / (1 + ring), style = Stroke(width = 7.dp.toPx()))
+            }
+        }
+    }
+
+    // Borde del vaso visto desde arriba: viñeta con el color del neón.
+    val corner = sqrt(w * w + h * h) / 2f
+    drawRect(
+        Brush.radialGradient(
+            0f to Color.Transparent,
+            0.7f to Color.Transparent,
+            1f to colors.rim.copy(alpha = 0.35f * strength),
+            center = center + shift * 0.3f,
+            radius = corner
+        )
+    )
 }
 
 /**
