@@ -6,6 +6,7 @@ import com.barcraft.app.AppContainer
 import com.barcraft.app.R
 import com.barcraft.app.data.local.BiometricCredentialStore
 import com.barcraft.app.repository.AuthException
+import com.barcraft.app.repository.AuthInput
 import com.barcraft.app.utils.Txt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,6 +18,8 @@ import javax.crypto.Cipher
 data class AuthUiState(
     val loading: Boolean = false,
     val error: String? = null,
+    /** Campo bajo el que se enseña [error] (null: bajo el botón principal del formulario). */
+    val errorField: AuthInput? = null,
     val info: String? = null,
     /** Cuenta guardada en este móvil para entrar con huella (null si no hay). */
     val fingerprintEmail: String? = null,
@@ -43,8 +46,8 @@ class AuthViewModel(private val container: AppContainer) : ViewModel() {
 
     /** Comprueba los campos antes de pedir la huella o llamar a Firebase. */
     fun validateLogin(email: String, password: String): Boolean {
-        if (!emailRegex.matches(email.trim())) { fail(Txt.get(R.string.auth_error_invalid_email)); return false }
-        if (password.isEmpty()) { fail(Txt.get(R.string.auth_error_empty_password)); return false }
+        if (!emailRegex.matches(email.trim())) { fail(Txt.get(R.string.auth_error_invalid_email), AuthInput.EMAIL); return false }
+        if (password.isEmpty()) { fail(Txt.get(R.string.auth_error_empty_password), AuthInput.PASSWORD); return false }
         return true
     }
 
@@ -66,17 +69,17 @@ class AuthViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun register(name: String, email: String, password: String, confirm: String) {
-        if (name.trim().length < 2) return fail(Txt.get(R.string.auth_error_short_name))
-        if (!emailRegex.matches(email.trim())) return fail(Txt.get(R.string.auth_error_invalid_email))
-        if (password.length < 6) return fail(Txt.get(R.string.auth_error_short_password))
-        if (password != confirm) return fail(Txt.get(R.string.auth_error_password_mismatch))
+        if (name.trim().length < 2) return fail(Txt.get(R.string.auth_error_short_name), AuthInput.NAME)
+        if (!emailRegex.matches(email.trim())) return fail(Txt.get(R.string.auth_error_invalid_email), AuthInput.EMAIL)
+        if (password.length < 6) return fail(Txt.get(R.string.auth_error_short_password), AuthInput.PASSWORD)
+        if (password != confirm) return fail(Txt.get(R.string.auth_error_password_mismatch), AuthInput.CONFIRM)
         run { container.authRepository.register(name, email, password) }
     }
 
     // ---------- Google ----------
 
     /** Se está abriendo el selector de cuentas de Google. */
-    fun onGoogleStarted() = _state.update { it.copy(loading = true, error = null, info = null) }
+    fun onGoogleStarted() = _state.update { it.copy(loading = true, error = null, errorField = null, info = null) }
 
     fun onGoogleResult(result: GoogleTokenResult) {
         when (result) {
@@ -165,19 +168,28 @@ class AuthViewModel(private val container: AppContainer) : ViewModel() {
     /** Se cierra el diálogo de recuperar la contraseña. */
     fun clearPasswordReset() = _state.update { it.copy(reset = PasswordResetState()) }
 
-    fun clearMessages() = _state.update { it.copy(error = null, info = null) }
+    fun clearMessages() = _state.update { it.copy(error = null, errorField = null, info = null) }
 
-    private fun fail(message: String) = _state.update { it.copy(loading = false, error = message, info = null) }
+    /** Se ha escrito en [field]: si el aviso era de ese campo, se quita. */
+    fun onFieldEdited(field: AuthInput) {
+        if (_state.value.errorField == field) clearMessages()
+    }
+
+    private fun fail(message: String, field: AuthInput? = null) =
+        _state.update { it.copy(loading = false, error = message, errorField = field, info = null) }
 
     private fun run(block: suspend () -> Result<Unit>) {
         viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = null, info = null) }
+            _state.update { it.copy(loading = true, error = null, errorField = null, info = null) }
             val result = block()
             if (result.isSuccess) {
                 container.settings.setGuestMode(false)
                 container.appLock.unlock() // acaba de identificarse: no pedimos también el PIN
             }
-            _state.update { it.copy(loading = false, error = result.exceptionOrNull()?.message) }
+            val error = result.exceptionOrNull()
+            _state.update {
+                it.copy(loading = false, error = error?.message, errorField = (error as? AuthException)?.field)
+            }
         }
     }
 }

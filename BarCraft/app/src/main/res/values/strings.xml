@@ -652,6 +652,12 @@
     <string name="profile_admin_panel">Panel de Admin</string>
     <string name="profile_admin_panel_desc">Usuarios, denuncias y moderación</string>
     <string name="profile_section_security">Seguridad y almacenamiento</string>
+    <string name="profile_section_settings_summary">Cuenta privada y avisos</string>
+    <string name="profile_section_security_summary">Huella, PIN y descargas</string>
+    <string name="profile_section_data">Datos y cuenta</string>
+    <string name="profile_section_data_summary">Copia de tus recetas y fecha de alta</string>
+    <string name="profile_section_expand">Mostrar</string>
+    <string name="profile_section_collapse">Ocultar</string>
     <string name="profile_fingerprint">Entrar con huella</string>
     <string name="profile_fingerprint_desc">Cada %1$d entradas se pide el PIN</string>
     <string name="profile_fingerprint_unavailable">Este móvil no tiene huella configurada</string>
