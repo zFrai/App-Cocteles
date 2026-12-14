@@ -36,6 +36,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.clickable
+import com.barcraft.app.ui.components.CocktailImageViewer
+import com.barcraft.app.ui.components.MediaImageViewer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -135,15 +138,24 @@ fun PostCard(
                 )
             }
 
+            // #197: al tocar la foto se ve a pantalla completa.
+            var viewingImage by remember { mutableStateOf(false) }
             if (post.mediaId.isNotBlank()) {
                 Spacer(Modifier.height(10.dp))
-                RemoteImage(post.mediaId, Modifier.fillMaxWidth().height(220.dp).clip(MaterialTheme.shapes.medium))
+                RemoteImage(
+                    post.mediaId,
+                    Modifier.fillMaxWidth().height(220.dp).clip(MaterialTheme.shapes.medium)
+                        .clickable { viewingImage = true }
+                )
+                if (viewingImage) MediaImageViewer(post.mediaId, onClose = { viewingImage = false })
             } else if (post.imageUrl.isNotBlank()) {
                 Spacer(Modifier.height(10.dp))
                 CocktailImage(
                     post.imageUrl, null,
                     Modifier.fillMaxWidth().height(200.dp).clip(MaterialTheme.shapes.medium)
+                        .clickable { viewingImage = true }
                 )
+                if (viewingImage) CocktailImageViewer(post.imageUrl, post.cocktailName, onClose = { viewingImage = false })
             }
 
             if (post.cocktailName.isNotBlank()) {

@@ -20,7 +20,7 @@ import com.barcraft.app.data.local.entity.StepEntity
  */
 @Database(
     entities = [CocktailEntity::class, IngredientEntity::class, StepEntity::class, RatingEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -53,8 +53,15 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v4: marca de cubata (#225). Las recetas que ya había quedan como "no cubata". */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE cocktails ADD COLUMN isCubata INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         /** Todas las migraciones, en orden. Se usan al abrir la base de datos y en los tests. */
-        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 
         fun get(context: Context): AppDatabase =
             instance ?: synchronized(this) {

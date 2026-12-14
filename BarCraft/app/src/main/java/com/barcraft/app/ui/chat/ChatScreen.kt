@@ -5,6 +5,8 @@ package com.barcraft.app.ui.chat
 import androidx.compose.ui.res.stringResource
 import com.barcraft.app.R
 import com.barcraft.app.ui.components.ReportDialog
+import com.barcraft.app.ui.components.MediaImageViewer
+import com.barcraft.app.ui.components.UrlImageViewer
 import com.barcraft.app.ui.components.FitText
 import android.Manifest
 import androidx.activity.compose.BackHandler
@@ -48,7 +50,6 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Gif
@@ -86,8 +87,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
@@ -152,6 +151,7 @@ fun ChatScreen(
     BackHandler(enabled = emojiOpen) { emojiOpen = false }
     var selected by remember { mutableStateOf<ChatMessage?>(null) }
     var viewer by remember { mutableStateOf<String?>(null) }
+    var gifViewer by remember { mutableStateOf<String?>(null) }
     var giphyOpen by remember { mutableStateOf(false) }
     val giphyConfigured = appContainer().giphyRepository.isConfigured
     var menuOpen by remember { mutableStateOf(false) }
@@ -361,6 +361,7 @@ fun ChatScreen(
                         onLongPress = { selected = msg },
                         onReactionTap = { emoji -> vm.react(msg, emoji) },
                         onOpenImage = { viewer = it },
+                        onOpenGif = { gifViewer = it },
                         onOpenRecipe = { onOpenRecipe(msg.id) },
                         onSaveRecipe = if (canSaveRecipes && msg.senderId != me.uid) ({ vm.saveRecipe(msg) }) else null
                     )
@@ -449,6 +450,9 @@ fun ChatScreen(
     viewer?.let { mediaId ->
         ImageViewer(mediaId, onSave = { vm.saveToGallery(mediaId) }, onClose = { viewer = null })
     }
+    gifViewer?.let { url ->
+        UrlImageViewer(url, contentDescription = null, onClose = { gifViewer = null })
+    }
 
     if (giphyOpen) {
         GiphySheet(
@@ -486,6 +490,7 @@ private fun MessageItem(
     onLongPress: () -> Unit,
     onReactionTap: (String) -> Unit,
     onOpenImage: (String) -> Unit,
+    onOpenGif: (String) -> Unit,
     onOpenRecipe: () -> Unit,
     onSaveRecipe: (() -> Unit)? = null
 ) {
@@ -511,6 +516,7 @@ private fun MessageItem(
             onClick = {
                 when (message.type) {
                     MessageType.IMAGE -> onOpenImage(message.mediaId)
+                    MessageType.GIF, MessageType.STICKER -> if (message.gifUrl.isNotBlank()) onOpenGif(message.gifUrl)
                     MessageType.RECIPE -> if (message.recipe != null) onOpenRecipe()
                     else -> Unit
                 }
@@ -574,20 +580,8 @@ private fun MessageItem(
     }
 }
 
-/** Foto a pantalla completa con opción de guardarla en la galería. */
+/** Foto a pantalla completa (se puede ampliar, #197) con opción de guardarla en la galería. */
 @Composable
-fun ImageViewer(mediaId: String, onSave: () -> Unit, onClose: () -> Unit) {
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(color = MaterialTheme.colorScheme.scrim, modifier = Modifier.fillMaxSize()) {
-            Box {
-                RemoteImage(mediaId, Modifier.fillMaxSize(), backdrop = false)
-                Row(Modifier.align(Alignment.TopEnd).padding(16.dp)) {
-                    FilledIconButton(onClick = onSave) { Icon(Icons.Outlined.Download, stringResource(R.string.chat_save_to_gallery)) }
-                    Spacer(Modifier.width(8.dp))
-                    FilledIconButton(onClick = onClose) { Icon(Icons.Filled.Close, stringResource(R.string.action_close)) }
-                }
-            }
-        }
-    }
-}
+fun ImageViewer(mediaId: String, onSave: () -> Unit, onClose: () -> Unit) =
+    MediaImageViewer(mediaId, onClose = onClose, onSave = onSave)
 

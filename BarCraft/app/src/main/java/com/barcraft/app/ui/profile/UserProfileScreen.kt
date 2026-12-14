@@ -36,6 +36,12 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import com.barcraft.app.ui.components.AvatarViewer
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -187,10 +193,18 @@ private fun ProfileHeader(person: Person) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // Aro de neón girando alrededor del avatar, en todos los perfiles, del color del usuario.
+        // #197: al tocar su foto se ve en grande.
+        var viewingPhoto by remember { mutableStateOf(false) }
         Box(Modifier.padding(10.dp).neonRing(listOf(neon, scheme.tertiary, neon, scheme.primary))) {
             // Moneda (#204): arrastrar la foto a un lado la hace girar como una moneda.
-            UserAvatar(p.name, size = 96.dp, uid = p.uid, photoId = p.photoId, modifier = Modifier.coinSpin())
+            UserAvatar(
+                p.name, size = 96.dp, uid = p.uid, photoId = p.photoId,
+                modifier = Modifier.clip(CircleShape)
+                    .clickable(enabled = p.photoId.isNotBlank(), onClickLabel = stringResource(R.string.image_view_full)) { viewingPhoto = true }
+                    .coinSpin()
+            )
         }
+        if (viewingPhoto) AvatarViewer(p.name, uid = p.uid, photoId = p.photoId, onClose = { viewingPhoto = false })
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             // El nombre destella en neón (su color) al entrar en el perfil.

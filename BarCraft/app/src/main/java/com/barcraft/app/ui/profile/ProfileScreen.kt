@@ -28,6 +28,9 @@ import com.barcraft.app.ui.components.FitText
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import com.barcraft.app.ui.components.AvatarViewer
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.foundation.layout.Arrangement
@@ -61,6 +64,9 @@ import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.runtime.rememberCoroutineScope
@@ -109,7 +115,6 @@ import com.barcraft.app.model.UserProfile
 import com.barcraft.app.ui.components.RoleBadge
 import com.barcraft.app.ui.lock.biometricAvailable
 import com.barcraft.app.ui.components.SectionCard
-import com.barcraft.app.ui.components.SectionTitle
 import com.barcraft.app.ui.components.UserAvatar
 import com.barcraft.app.ui.effects.NeonFlashText
 import com.barcraft.app.ui.effects.userNeon
@@ -183,7 +188,8 @@ fun ProfileScreen(
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            // #191: algo menos de aire entre tarjetas para que el perfil no sea tan largo.
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // ── Cabecera ──────────────────────────────────────────────
             item {
@@ -380,12 +386,14 @@ fun ProfileScreen(
                 }
             }
 
-            // ── Configuración: privacidad y avisos ────────────────────
+            // ── Configuración: privacidad y avisos (plegada, #191) ────
             if (me != null) item {
                 val itemColors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionTitle(stringResource(R.string.profile_section_settings))
-                    SectionCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                CollapsibleSection(
+                    title = stringResource(R.string.profile_section_settings),
+                    summary = stringResource(R.string.profile_section_settings_summary),
+                    icon = Icons.Outlined.Settings
+                ) {
                         Column {
                             ListItem(
                                 headlineContent = { Text(stringResource(R.string.profile_private_account)) },
@@ -424,7 +432,6 @@ fun ProfileScreen(
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                             )
                         }
-                    }
                 }
             }
 
@@ -462,9 +469,11 @@ fun ProfileScreen(
                 var bio by remember { mutableStateOf(vm.isBiometricEnabled(me.uid)) }
                 var downloads by remember { mutableStateOf(vm.downloadsBytes()) }
                 val hasBiometric = remember { context.biometricAvailable() }
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionTitle(stringResource(R.string.profile_section_security))
-                    SectionCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                CollapsibleSection(
+                    title = stringResource(R.string.profile_section_security),
+                    summary = stringResource(R.string.profile_section_security_summary),
+                    icon = Icons.Outlined.Security
+                ) {
                         Column {
                             ListItem(
                                 headlineContent = { Text(stringResource(R.string.profile_fingerprint)) },
@@ -500,13 +509,16 @@ fun ProfileScreen(
                                 modifier = Modifier.clickable { vm.clearDownloads(); downloads = vm.downloadsBytes() }
                             )
                         }
-                    }
                 }
             }
 
-            // ── Datos y cuenta ────────────────────────────────────────
+            // ── Datos y cuenta (plegada, #191) ────────────────────────
             item {
-                SectionCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                CollapsibleSection(
+                    title = stringResource(R.string.profile_section_data),
+                    summary = stringResource(R.string.profile_section_data_summary),
+                    icon = Icons.Outlined.Storage
+                ) {
                     Column {
                         ListItem(
                             headlineContent = { Text(stringResource(R.string.profile_export)) },
@@ -540,21 +552,25 @@ fun ProfileScreen(
                             leadingContent = { Icon(Icons.Outlined.CloudOff, null) },
                             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
                         )
-                        if (me != null) {
-                            ListItem(
-                                headlineContent = { Text(stringResource(R.string.profile_member_since)) },
-                                supportingContent = { Text(DateUtils.date(me.createdAt)) },
-                                leadingContent = { Icon(Icons.Outlined.Info, null) },
-                                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-                            )
-                            ListItem(
-                                headlineContent = { Text(stringResource(R.string.profile_logout), color = MaterialTheme.colorScheme.error) },
-                                leadingContent = { Icon(Icons.AutoMirrored.Outlined.Logout, null, tint = MaterialTheme.colorScheme.error) },
-                                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                                modifier = Modifier.clickable(onClick = onLogout)
-                            )
-                        }
+                        if (me != null) ListItem(
+                            headlineContent = { Text(stringResource(R.string.profile_member_since)) },
+                            supportingContent = { Text(DateUtils.date(me.createdAt)) },
+                            leadingContent = { Icon(Icons.Outlined.Info, null) },
+                            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                        )
                     }
+                }
+            }
+
+            // Cerrar sesión siempre a la vista, fuera de los bloques plegados.
+            if (me != null) item {
+                SectionCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.profile_logout), color = MaterialTheme.colorScheme.error) },
+                        leadingContent = { Icon(Icons.AutoMirrored.Outlined.Logout, null, tint = MaterialTheme.colorScheme.error) },
+                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                        modifier = Modifier.clickable(onClick = onLogout)
+                    )
                 }
             }
             item {
@@ -642,16 +658,26 @@ private fun ProfileStat(value: Int, label: String) {
     }
 }
 
-/** Foto de perfil grande de la cabecera: al tocarla se cambia o se quita. */
+/**
+ * Foto de perfil grande de la cabecera (#197): al tocarla se ve en grande; manteniéndola pulsada
+ * sale la opción de cambiarla o quitarla. Sin foto, tocarla ya abre el selector para poner una.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ProfilePhoto(me: UserProfile, uploading: Boolean, onChange: () -> Unit, onRemove: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
+    var viewing by remember { mutableStateOf(false) }
+    val hasPhoto = me.photoId.isNotBlank()
     Box(
         Modifier
             .size(84.dp)
-            .clickable(enabled = !uploading, onClickLabel = stringResource(R.string.profile_photo_change)) {
-                if (me.photoId.isBlank()) onChange() else menu = true
-            }
+            .combinedClickable(
+                enabled = !uploading,
+                onClickLabel = stringResource(if (hasPhoto) R.string.image_view_full else R.string.profile_photo_change),
+                onLongClickLabel = stringResource(R.string.profile_photo_change),
+                onLongClick = { if (hasPhoto) menu = true else onChange() },
+                onClick = { if (hasPhoto) viewing = true else onChange() }
+            )
     ) {
         // Moneda (#204): arrastrar la foto a un lado la hace girar como una moneda.
         UserAvatar(me.name, size = 84.dp, uid = me.uid, photoId = me.photoId, modifier = Modifier.coinSpin())
@@ -672,6 +698,8 @@ private fun ProfilePhoto(me: UserProfile, uploading: Boolean, onChange: () -> Un
             }
         }
     }
+
+    if (viewing) AvatarViewer(me.name, uid = me.uid, photoId = me.photoId, onClose = { viewing = false })
 
     if (menu) {
         AlertDialog(

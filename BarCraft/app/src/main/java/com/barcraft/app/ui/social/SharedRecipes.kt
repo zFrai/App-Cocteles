@@ -199,6 +199,7 @@ fun SharedRecipe.toPrivateCopy(): CocktailDraft = CocktailDraft(
     difficulty = difficulty,
     prepTimeMinutes = prepTimeMinutes,
     hasSmoke = hasSmoke,
+    isCubata = isCubata,
     hasGarnish = garnishDescription.isNotBlank(),
     garnishDescription = garnishDescription,
     visibility = RecipeVisibility.PRIVATE.id,

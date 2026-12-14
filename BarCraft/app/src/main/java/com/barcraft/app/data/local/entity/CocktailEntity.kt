@@ -16,6 +16,8 @@ data class CocktailEntity(
     val difficulty: Int = 2,
     val prepTimeMinutes: Int = 5,
     val hasSmoke: Boolean = false,
+    /** Es un cubata (combinado largo: destilado + refresco) (#225). Añadida en la versión 4 de la base de datos. */
+    @ColumnInfo(defaultValue = "0") val isCubata: Boolean = false,
     val hasGarnish: Boolean = false,
     val garnishDescription: String = "",
     val isFavorite: Boolean = false,

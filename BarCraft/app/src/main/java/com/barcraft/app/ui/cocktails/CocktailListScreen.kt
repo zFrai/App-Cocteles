@@ -180,6 +180,14 @@ fun CocktailListScreen(
                         label = { FitText(stringResource(R.string.recipes_filter_all)) }
                     )
                 }
+                // #225: se combina con la categoría (p. ej. Cubata + Clásico).
+                item {
+                    FilterChip(
+                        selected = state.cubataOnly,
+                        onClick = vm::toggleCubataOnly,
+                        label = { FitText(stringResource(R.string.recipes_filter_cubata)) }
+                    )
+                }
                 items(CocktailCatalog.categories) { cat ->
                     FilterChip(
                         selected = state.category == cat,
@@ -274,6 +282,7 @@ private fun CocktailCard(
                 Text(
                     listOfNotNull(
                         c.category,
+                        if (c.isCubata) stringResource(R.string.cocktail_tag_cubata) else null,
                         if (c.hasSmoke) stringResource(R.string.cocktail_tag_smoke) else null,
                         if (c.hasGarnish) stringResource(R.string.cocktail_tag_garnish) else null
                     ).joinToString(" · "),

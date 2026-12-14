@@ -246,6 +246,10 @@ fun CocktailEditorScreen(cocktailId: Long, onDone: () -> Unit) {
             item {
                 SectionCard(contentPadding = PaddingValues(vertical = 8.dp)) {
                     Column {
+                        // #225: justo encima de "Efecto humo".
+                        ToggleItem(stringResource(R.string.editor_cubata), stringResource(R.string.editor_cubata_desc), draft.isCubata) {
+                            vm.update { copy(isCubata = it) }
+                        }
                         ToggleItem(stringResource(R.string.editor_smoke), stringResource(R.string.editor_smoke_desc), draft.hasSmoke) {
                             vm.update { copy(hasSmoke = it) }
                         }

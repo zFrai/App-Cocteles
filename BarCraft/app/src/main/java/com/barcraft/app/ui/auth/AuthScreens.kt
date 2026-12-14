@@ -6,7 +6,10 @@ import androidx.compose.ui.res.stringResource
 import com.barcraft.app.R
 import com.barcraft.app.ui.components.FitText
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -50,6 +53,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +73,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barcraft.app.model.UserProfile
+import com.barcraft.app.repository.AuthInput
 import com.barcraft.app.ui.lock.findFragmentActivity
 import com.barcraft.app.ui.lock.showCryptoBiometricPrompt
 import com.barcraft.app.ui.lock.strongBiometricAvailable
@@ -84,6 +89,12 @@ fun AuthFlow(onContinueAsGuest: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val fingerprintAvailable = remember { context.strongBiometricAvailable() }
+    val messages = AuthMessages(
+        error = state.error,
+        errorField = state.errorField,
+        info = state.info,
+        onEdited = vm::onFieldEdited
+    )
 
     // Google: selector de cuentas del sistema -> token -> Firebase.
     val onGoogle: () -> Unit = {
@@ -151,6 +162,7 @@ fun AuthFlow(onContinueAsGuest: () -> Unit) {
                         if (isRegister) {
                             RegisterForm(
                                 loading = state.loading,
+                                messages = messages,
                                 onRegister = vm::register,
                                 onGoogle = onGoogle,
                                 onGoLogin = { vm.clearMessages(); registering = false }
@@ -158,6 +170,7 @@ fun AuthFlow(onContinueAsGuest: () -> Unit) {
                         } else {
                             LoginForm(
                                 loading = state.loading,
+                                messages = messages,
                                 fingerprintAvailable = fingerprintAvailable,
                                 fingerprintEmail = state.fingerprintEmail.takeIf { fingerprintAvailable },
                                 onLogin = onLogin,
@@ -169,14 +182,6 @@ fun AuthFlow(onContinueAsGuest: () -> Unit) {
                                 onResetDismiss = vm::clearPasswordReset,
                                 onGoRegister = { vm.clearMessages(); registering = true }
                             )
-                        }
-                        state.error?.let {
-                            Spacer(Modifier.height(12.dp))
-                            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                        }
-                        state.info?.let {
-                            Spacer(Modifier.height(12.dp))
-                            Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
@@ -209,6 +214,7 @@ private fun BrandHeader() {
 @Composable
 private fun LoginForm(
     loading: Boolean,
+    messages: AuthMessages,
     fingerprintAvailable: Boolean,
     fingerprintEmail: String?,
     onLogin: (String, String, Boolean) -> Unit,
@@ -255,8 +261,16 @@ private fun LoginForm(
             )
             OrDivider()
         }
-        AuthField(email, { email = it }, stringResource(R.string.auth_email), Icons.Outlined.Email, KeyboardType.Email)
-        PasswordField(password, { password = it }, stringResource(R.string.auth_password), ImeAction.Done) {
+        AuthField(
+            email, { email = it; messages.onEdited(AuthInput.EMAIL) },
+            stringResource(R.string.auth_email), Icons.Outlined.Email, KeyboardType.Email,
+            error = messages.errorFor(AuthInput.EMAIL)
+        )
+        PasswordField(
+            password, { password = it; messages.onEdited(AuthInput.PASSWORD) },
+            stringResource(R.string.auth_password), ImeAction.Done,
+            error = messages.errorFor(AuthInput.PASSWORD)
+        ) {
             onLogin(email, password, rememberFingerprint)
         }
         TextButton(onClick = { onResetDismiss(); showReset = true }, modifier = Modifier.align(Alignment.End)) {
@@ -272,6 +286,7 @@ private fun LoginForm(
             }
         }
         PrimaryAction(stringResource(R.string.auth_login_button), loading) { onLogin(email, password, rememberFingerprint) }
+        FormMessage(messages)
         GoogleButton(loading, onGoogle)
         OutlinedButton(onClick = onGoRegister, modifier = Modifier.fillMaxWidth().height(52.dp)) {
             FitText(stringResource(R.string.auth_go_to_register))
@@ -377,6 +392,7 @@ private fun GoogleButton(loading: Boolean, onClick: () -> Unit) {
 @Composable
 private fun RegisterForm(
     loading: Boolean,
+    messages: AuthMessages,
     onRegister: (String, String, String, String) -> Unit,
     onGoogle: () -> Unit,
     onGoLogin: () -> Unit
@@ -394,13 +410,30 @@ private fun RegisterForm(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        AuthField(name, { name = it }, stringResource(R.string.auth_display_name), Icons.Outlined.Person, KeyboardType.Text)
-        AuthField(email, { email = it }, stringResource(R.string.auth_email), Icons.Outlined.Email, KeyboardType.Email)
-        PasswordField(password, { password = it }, stringResource(R.string.auth_password_min), ImeAction.Next)
-        PasswordField(confirm, { confirm = it }, stringResource(R.string.auth_password_repeat), ImeAction.Done) {
+        AuthField(
+            name, { name = it; messages.onEdited(AuthInput.NAME) },
+            stringResource(R.string.auth_display_name), Icons.Outlined.Person, KeyboardType.Text,
+            error = messages.errorFor(AuthInput.NAME)
+        )
+        AuthField(
+            email, { email = it; messages.onEdited(AuthInput.EMAIL) },
+            stringResource(R.string.auth_email), Icons.Outlined.Email, KeyboardType.Email,
+            error = messages.errorFor(AuthInput.EMAIL)
+        )
+        PasswordField(
+            password, { password = it; messages.onEdited(AuthInput.PASSWORD) },
+            stringResource(R.string.auth_password_min), ImeAction.Next,
+            error = messages.errorFor(AuthInput.PASSWORD)
+        )
+        PasswordField(
+            confirm, { confirm = it; messages.onEdited(AuthInput.CONFIRM) },
+            stringResource(R.string.auth_password_repeat), ImeAction.Done,
+            error = messages.errorFor(AuthInput.CONFIRM)
+        ) {
             onRegister(name, email, password, confirm)
         }
         PrimaryAction(stringResource(R.string.auth_register_button), loading) { onRegister(name, email, password, confirm) }
+        FormMessage(messages)
         OrDivider()
         // Con Google no hace falta nombre ni contraseña: se usan los de la cuenta de Google.
         GoogleButton(loading, onGoogle)
@@ -416,7 +449,8 @@ private fun AuthField(
     onChange: (String) -> Unit,
     label: String,
     icon: ImageVector,
-    keyboardType: KeyboardType
+    keyboardType: KeyboardType,
+    error: String? = null
 ) {
     OutlinedTextField(
         value = value,
@@ -424,6 +458,8 @@ private fun AuthField(
         label = { Text(label) },
         leadingIcon = { Icon(icon, null) },
         singleLine = true,
+        isError = error != null,
+        supportingText = error?.let { { FieldError(it) } },
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Next),
         modifier = Modifier.fillMaxWidth()
     )
@@ -435,6 +471,7 @@ private fun PasswordField(
     onChange: (String) -> Unit,
     label: String,
     imeAction: ImeAction,
+    error: String? = null,
     onDone: () -> Unit = {}
 ) {
     var visible by rememberSaveable { mutableStateOf(false) }
@@ -453,9 +490,47 @@ private fun PasswordField(
         },
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         singleLine = true,
+        isError = error != null,
+        supportingText = error?.let { { FieldError(it) } },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction),
         keyboardActions = KeyboardActions(onDone = { onDone() }),
         modifier = Modifier.fillMaxWidth()
+    )
+}
+
+/** Avisos del formulario: los de un campo van bajo ese campo; el resto, bajo el botón principal (#193). */
+private class AuthMessages(
+    val error: String?,
+    val errorField: AuthInput?,
+    val info: String?,
+    val onEdited: (AuthInput) -> Unit
+) {
+    fun errorFor(field: AuthInput): String? = error.takeIf { errorField == field }
+    val generalError: String? get() = error.takeIf { errorField == null }
+}
+
+/** Aviso bajo un campo. */
+@Composable
+private fun FieldError(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall)
+}
+
+/**
+ * Aviso general justo bajo el botón principal. Si aparece fuera de la pantalla (teclado abierto,
+ * pantalla pequeña), se desplaza para que se vea.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun FormMessage(messages: AuthMessages) {
+    val text = messages.generalError ?: messages.info ?: return
+    val isError = messages.generalError != null
+    val requester = remember { BringIntoViewRequester() }
+    LaunchedEffect(text) { requester.bringIntoView() }
+    Text(
+        text,
+        color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.fillMaxWidth().bringIntoViewRequester(requester)
     )
 }
 

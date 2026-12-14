@@ -38,7 +38,7 @@ class AppDatabaseMigrationTest {
             close()
         }
 
-        val db = helper.runMigrationsAndValidate(dbName, 3, true, *AppDatabase.ALL_MIGRATIONS)
+        val db = helper.runMigrationsAndValidate(dbName, 3, true, AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
 
         db.query("SELECT name, visibility, ownerId FROM cocktails WHERE id = 1").use {
             assertEquals(1, it.count)
@@ -70,6 +70,28 @@ class AppDatabaseMigrationTest {
             it.moveToFirst()
             assertEquals("public", it.getString(0))
             assertEquals(AppDatabase.LEGACY_OWNER, it.getString(1))
+        }
+        db.close()
+    }
+
+    @Test
+    fun migrate3To4_lasRecetasNoSonCubata() {
+        helper.createDatabase(dbName, 3).apply {
+            execSQL(
+                "INSERT INTO cocktails (id, name, description, imageUri, category, difficulty, prepTimeMinutes, " +
+                    "hasSmoke, hasGarnish, garnishDescription, isFavorite, averageRating, ratingCount, createdAt, visibility, ownerId) " +
+                    "VALUES (1, 'Cuba libre', '', '', 'Clásico', 1, 2, 0, 1, 'Lima', 0, 0, 0, 1000, 'private', 'uid1')"
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(dbName, 4, true, AppDatabase.MIGRATION_3_4)
+
+        db.query("SELECT name, isCubata, ownerId FROM cocktails WHERE id = 1").use {
+            it.moveToFirst()
+            assertEquals("Cuba libre", it.getString(0))
+            assertEquals(0, it.getInt(1))
+            assertEquals("uid1", it.getString(2))
         }
         db.close()
     }

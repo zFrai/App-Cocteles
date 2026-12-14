@@ -20,8 +20,18 @@ import com.google.firebase.FirebaseTooManyRequestsException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.tasks.await
 
-/** Error de cuenta con un mensaje para mostrar. [wrongCredentials] = email o contraseña ya no valen. */
-class AuthException(message: String, val wrongCredentials: Boolean = false) : Exception(message)
+/** Campo del formulario de login/registro al que se refiere un error (#193). */
+enum class AuthInput { NAME, EMAIL, PASSWORD, CONFIRM }
+
+/**
+ * Error de cuenta con un mensaje para mostrar. [wrongCredentials] = email o contraseña ya no valen.
+ * [field] = campo del formulario bajo el que se enseña el aviso (null: bajo el botón principal).
+ */
+class AuthException(
+    message: String,
+    val wrongCredentials: Boolean = false,
+    val field: AuthInput? = null
+) : Exception(message)
 
 /** Cuentas de usuario con Firebase Authentication (email + contraseña o Google). */
 class AuthRepository(
@@ -155,7 +165,8 @@ class AuthRepository(
             Result.failure(
                 AuthException(
                     friendlyMessage(it, google),
-                    wrongCredentials = !google && (it is FirebaseAuthInvalidCredentialsException || it is FirebaseAuthInvalidUserException)
+                    wrongCredentials = !google && (it is FirebaseAuthInvalidCredentialsException || it is FirebaseAuthInvalidUserException),
+                    field = if (google) null else fieldOf(it)
                 )
             )
         })
@@ -168,6 +179,13 @@ class AuthRepository(
         google && e is FirebaseAuthInvalidCredentialsException ->
             Txt.get(R.string.auth_error_google_invalid)
         else -> friendlyMessage(e)
+    }
+
+    /** Campo al que apunta cada error de Firebase (email repetido o sin cuenta, contraseña débil). */
+    private fun fieldOf(e: Throwable): AuthInput? = when (e) {
+        is FirebaseAuthUserCollisionException, is FirebaseAuthInvalidUserException -> AuthInput.EMAIL
+        is FirebaseAuthWeakPasswordException -> AuthInput.PASSWORD
+        else -> null
     }
 
     private fun friendlyMessage(e: Throwable): String = when (e) {
