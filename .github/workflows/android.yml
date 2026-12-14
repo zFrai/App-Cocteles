@@ -36,6 +36,9 @@ jobs:
         run: ./gradlew assembleDebug --stacktrace
 
       # Release con R8 (#76): comprueba que la minificación no rompe la compilación.
+      - name: TEMP esquema Room v4
+        run: echo "::notice title=room4::$(base64 -w0 app/schemas/com.barcraft.app.data.local.AppDatabase/4.json)"
+
       - name: Compilar (release con R8)
         run: ./gradlew assembleRelease --stacktrace
 
