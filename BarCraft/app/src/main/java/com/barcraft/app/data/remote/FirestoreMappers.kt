@@ -182,6 +182,7 @@ fun sharedRecipeFrom(id: String, map: Map<*, *>, updatedAt: Long = 0L): SharedRe
     difficulty = (map["difficulty"] as? Number)?.toInt() ?: 2,
     prepTimeMinutes = (map["prepTimeMinutes"] as? Number)?.toInt() ?: 5,
     hasSmoke = map["hasSmoke"] as? Boolean ?: false,
+    isCubata = map["isCubata"] as? Boolean ?: false,
     garnishDescription = map["garnishDescription"] as? String ?: "",
     imageUrl = map["imageUrl"] as? String ?: "",
     ingredients = (map["ingredients"] as? List<*>)?.mapNotNull { item ->
@@ -209,6 +210,7 @@ fun SharedRecipe.toFirestoreMap(): Map<String, Any> = mapOf(
     "difficulty" to difficulty,
     "prepTimeMinutes" to prepTimeMinutes,
     "hasSmoke" to hasSmoke,
+    "isCubata" to isCubata,
     "garnishDescription" to garnishDescription.take(SharedRecipe.MAX_TEXT),
     "imageUrl" to imageUrl,
     "ingredients" to ingredients.take(SharedRecipe.MAX_ITEMS).map {

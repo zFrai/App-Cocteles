@@ -34,6 +34,7 @@ data class CocktailDraft(
     val difficulty: Int = 2,
     val prepTimeMinutes: Int = 5,
     val hasSmoke: Boolean = false,
+    val isCubata: Boolean = false,
     val hasGarnish: Boolean = false,
     val garnishDescription: String = "",
     val isFavorite: Boolean = false,
@@ -104,6 +105,7 @@ class CocktailRepository(
             difficulty = draft.difficulty,
             prepTimeMinutes = draft.prepTimeMinutes,
             hasSmoke = draft.hasSmoke,
+            isCubata = draft.isCubata,
             hasGarnish = draft.hasGarnish,
             garnishDescription = if (draft.hasGarnish) draft.garnishDescription.trim() else "",
             isFavorite = draft.isFavorite,
@@ -283,6 +285,7 @@ class CocktailRepository(
                 put("dificultad", c.cocktail.difficulty)
                 put("tiempoMin", c.cocktail.prepTimeMinutes)
                 put("humo", c.cocktail.hasSmoke)
+                put("cubata", c.cocktail.isCubata)
                 put("garnish", c.cocktail.hasGarnish)
                 put("descripcionGarnish", c.cocktail.garnishDescription)
                 put("imagen", c.cocktail.imageUri)

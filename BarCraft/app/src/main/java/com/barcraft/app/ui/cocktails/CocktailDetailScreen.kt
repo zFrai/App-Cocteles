@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.LocalDrink
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreVert
@@ -53,6 +54,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.clickable
+import com.barcraft.app.ui.components.CocktailImageViewer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -269,7 +272,13 @@ fun CocktailDetailScreen(
 @Composable
 private fun DetailHeader(d: CocktailWithDetails, stats: RatingStats) {
     val c = d.cocktail
-    Box(Modifier.fillMaxWidth().height(240.dp)) {
+    // #197: al tocar la foto se ve a pantalla completa (y se puede ampliar).
+    var viewingImage by remember { mutableStateOf(false) }
+    if (viewingImage) CocktailImageViewer(c.imageUri, c.name, onClose = { viewingImage = false })
+    Box(
+        Modifier.fillMaxWidth().height(240.dp)
+            .clickable(enabled = c.imageUri.isNotBlank(), onClickLabel = stringResource(R.string.image_view_full)) { viewingImage = true }
+    ) {
         CocktailImage(c.imageUri, c.name, Modifier.flyingElement(SharedKeys.cocktailImage(c.id)).fillMaxSize(), fullQuality = true)
         Box(
             Modifier.fillMaxSize().background(
@@ -299,6 +308,10 @@ private fun DetailHeader(d: CocktailWithDetails, stats: RatingStats) {
                     FitText(stringResource(R.string.detail_difficulty)); DifficultyDots(c.difficulty)
                 }
             })
+            if (c.isCubata) AssistChip(
+                onClick = {}, label = { FitText(stringResource(R.string.detail_cubata)) },
+                leadingIcon = { Icon(Icons.Outlined.LocalDrink, null, Modifier.size(18.dp)) }
+            )
             if (c.hasSmoke) AssistChip(
                 onClick = {}, label = { FitText(stringResource(R.string.detail_smoke)) },
                 leadingIcon = { Icon(Icons.Outlined.Cloud, null, Modifier.size(18.dp)) }

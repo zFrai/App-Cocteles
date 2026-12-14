@@ -155,7 +155,7 @@ fun UserAvatar(
 
 /** Id de la foto de perfil que hay que mostrar ("" = ninguna). */
 @Composable
-private fun avatarPhotoId(uid: String?, photoId: String?): String {
+internal fun avatarPhotoId(uid: String?, photoId: String?): String {
     if (uid.isNullOrBlank()) return photoId.orEmpty()
     val container = appContainer()
     if (!container.firebaseEnabled) return ""

@@ -78,6 +78,7 @@ object RecipeJson {
                 difficulty = o.optInt("dificultad", 2).coerceIn(1, CocktailCatalog.MAX_DIFFICULTY),
                 prepTimeMinutes = o.optInt("tiempoMin", 5).coerceIn(1, 600),
                 hasSmoke = o.optBoolean("humo", false),
+                isCubata = o.optBoolean("cubata", false),
                 hasGarnish = o.optBoolean("garnish", garnish.isNotEmpty()),
                 garnishDescription = garnish.take(MAX_TEXT),
                 ingredients = ingredients,

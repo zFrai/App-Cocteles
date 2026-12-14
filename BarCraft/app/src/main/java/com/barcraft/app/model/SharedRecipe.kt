@@ -22,6 +22,7 @@ data class SharedRecipe(
     val difficulty: Int,
     val prepTimeMinutes: Int,
     val hasSmoke: Boolean,
+    val isCubata: Boolean = false,
     val garnishDescription: String,
     /** Solo URLs http(s): las fotos guardadas en el móvil no se suben. */
     val imageUrl: String,
@@ -56,6 +57,7 @@ data class SharedRecipe(
                 difficulty = c.difficulty,
                 prepTimeMinutes = c.prepTimeMinutes,
                 hasSmoke = c.hasSmoke,
+                isCubata = c.isCubata,
                 garnishDescription = if (c.hasGarnish) c.garnishDescription else "",
                 imageUrl = c.imageUri.takeIf { it.startsWith("http://") || it.startsWith("https://") }.orEmpty(),
                 ingredients = recipe.sortedIngredients.map { SharedIngredient(it.name, it.amount, it.type) },

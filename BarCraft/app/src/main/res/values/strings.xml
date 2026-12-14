@@ -259,6 +259,7 @@
     <string name="recipes_search_hint">Buscar por nombre o ingrediente</string>
     <string name="recipes_clear_search">Borrar búsqueda</string>
     <string name="recipes_filter_all">Todas</string>
+    <string name="recipes_filter_cubata">Cubata</string>
     <string name="recipes_empty_title">Empieza tu recetario</string>
     <string name="recipes_empty_message">Guarda tus cócteles con ingredientes, pasos, humo y garnish. Todo se queda en el móvil y funciona sin conexión.</string>
     <string name="recipes_empty_action">Crear mi primer cóctel</string>
@@ -269,6 +270,7 @@
     <string name="recipes_deleted">%1$s eliminado</string>
     <!-- Tarjeta de cóctel -->
     <string name="cocktail_tag_smoke">Humo</string>
+    <string name="cocktail_tag_cubata">Cubata</string>
     <string name="cocktail_tag_garnish">Garnish</string>
     <string name="cocktail_time_and_ingredients">" %1$d min · %2$d ingr."</string>
     <string name="cocktail_favorite">Favorito</string>
@@ -303,6 +305,8 @@
     <string name="editor_description">Descripción</string>
     <string name="editor_difficulty">Dificultad: %1$d/%2$d</string>
     <string name="editor_prep_time">Tiempo de preparación: %1$d min</string>
+    <string name="editor_cubata">Cubata</string>
+    <string name="editor_cubata_desc">Combinado largo: destilado con refresco</string>
     <string name="editor_smoke">Efecto humo</string>
     <string name="editor_smoke_desc">Ahumado con madera, campana o pistola</string>
     <string name="editor_garnish">Garnish</string>
@@ -356,6 +360,7 @@
     <string name="detail_minutes">%1$d min</string>
     <string name="detail_difficulty">"Dificultad "</string>
     <string name="detail_smoke">Humo</string>
+    <string name="detail_cubata">Cubata</string>
     <string name="detail_average">%1$.1f</string>
     <plurals name="detail_average_of">
         <item quantity="one">Media de %1$d voto</item>
@@ -618,6 +623,7 @@
     <string name="profile_handle_copied">Copiado: %1$s</string>
     <string name="profile_edit">Editar perfil</string>
     <string name="profile_photo_title">Foto de perfil</string>
+    <string name="image_view_full">Ver en grande</string>
     <string name="profile_photo_change">Cambiar foto de perfil</string>
     <string name="profile_photo_remove">Quitar foto</string>
     <!-- Recortar la foto de perfil -->

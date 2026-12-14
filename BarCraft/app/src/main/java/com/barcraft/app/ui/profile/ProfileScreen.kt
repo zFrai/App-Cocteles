@@ -28,6 +28,9 @@ import com.barcraft.app.ui.components.FitText
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import com.barcraft.app.ui.components.AvatarViewer
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.foundation.layout.Arrangement
@@ -655,16 +658,26 @@ private fun ProfileStat(value: Int, label: String) {
     }
 }
 
-/** Foto de perfil grande de la cabecera: al tocarla se cambia o se quita. */
+/**
+ * Foto de perfil grande de la cabecera (#197): al tocarla se ve en grande; manteniéndola pulsada
+ * sale la opción de cambiarla o quitarla. Sin foto, tocarla ya abre el selector para poner una.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ProfilePhoto(me: UserProfile, uploading: Boolean, onChange: () -> Unit, onRemove: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
+    var viewing by remember { mutableStateOf(false) }
+    val hasPhoto = me.photoId.isNotBlank()
     Box(
         Modifier
             .size(84.dp)
-            .clickable(enabled = !uploading, onClickLabel = stringResource(R.string.profile_photo_change)) {
-                if (me.photoId.isBlank()) onChange() else menu = true
-            }
+            .combinedClickable(
+                enabled = !uploading,
+                onClickLabel = stringResource(if (hasPhoto) R.string.image_view_full else R.string.profile_photo_change),
+                onLongClickLabel = stringResource(R.string.profile_photo_change),
+                onLongClick = { if (hasPhoto) menu = true else onChange() },
+                onClick = { if (hasPhoto) viewing = true else onChange() }
+            )
     ) {
         // Moneda (#204): arrastrar la foto a un lado la hace girar como una moneda.
         UserAvatar(me.name, size = 84.dp, uid = me.uid, photoId = me.photoId, modifier = Modifier.coinSpin())
@@ -685,6 +698,8 @@ private fun ProfilePhoto(me: UserProfile, uploading: Boolean, onChange: () -> Un
             }
         }
     }
+
+    if (viewing) AvatarViewer(me.name, uid = me.uid, photoId = me.photoId, onClose = { viewing = false })
 
     if (menu) {
         AlertDialog(

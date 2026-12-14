@@ -37,6 +37,8 @@ data class CocktailListState(
     val query: String = "",
     val category: String? = null,
     val favoritesOnly: Boolean = false,
+    /** Filtro "Cubata" (#225): solo las recetas marcadas como cubata. */
+    val cubataOnly: Boolean = false,
     val loaded: Boolean = false
 )
 
@@ -45,14 +47,16 @@ class CocktailListViewModel(private val repo: CocktailRepository) : ViewModel() 
     private val query = MutableStateFlow("")
     private val category = MutableStateFlow<String?>(null)
     private val favoritesOnly = MutableStateFlow(false)
+    private val cubataOnly = MutableStateFlow(false)
 
     val state: StateFlow<CocktailListState> =
-        combine(repo.observeAll(), query, category, favoritesOnly) { all, q, cat, fav ->
+        combine(repo.observeAll(), query, category, favoritesOnly, cubataOnly) { all, q, cat, fav, cubata ->
             val needle = q.trim()
             CocktailListState(
                 all = all,
                 visible = all.filter { c ->
                     (!fav || c.cocktail.isFavorite) &&
+                        (!cubata || c.cocktail.isCubata) &&
                         (cat == null || c.cocktail.category == cat) &&
                         (needle.isEmpty() ||
                             c.cocktail.name.contains(needle, true) ||
@@ -62,6 +66,7 @@ class CocktailListViewModel(private val repo: CocktailRepository) : ViewModel() 
                 query = q,
                 category = cat,
                 favoritesOnly = fav,
+                cubataOnly = cubata,
                 loaded = true
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CocktailListState())
@@ -69,6 +74,7 @@ class CocktailListViewModel(private val repo: CocktailRepository) : ViewModel() 
     fun setQuery(value: String) { query.value = value }
     fun setCategory(value: String?) { category.value = value }
     fun toggleFavoritesOnly() { favoritesOnly.update { !it } }
+    fun toggleCubataOnly() { cubataOnly.update { !it } }
 
     fun toggleFavorite(c: CocktailEntity) = viewModelScope.launch { repo.setFavorite(c.id, !c.isFavorite) }
 
@@ -169,6 +175,7 @@ class CocktailEditorViewModel(
                     difficulty = c.difficulty,
                     prepTimeMinutes = c.prepTimeMinutes,
                     hasSmoke = c.hasSmoke,
+                    isCubata = c.isCubata,
                     hasGarnish = c.hasGarnish,
                     garnishDescription = c.garnishDescription,
                     isFavorite = c.isFavorite,
